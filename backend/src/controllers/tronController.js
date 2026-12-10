@@ -1,0 +1,206 @@
+const {
+  isValidTronAddress,
+  getTrxBalance,
+  getUsdtBalance,
+  transferTrc20Usdt,
+  getTransactionDetails
+} = require('../utils/tronWebHelper');
+const { transactionRepo, walletRepo } = require('../utils/dataStore');
+const { getNetworkConfig, setNetwork, currentNetworkKey } = require('../config/tron');
+
+// POST /api/tron/transfer - Execute authentic TRC20 USDT Transfer
+const transferUsdt = async (req, res) => {
+  try {
+    const { fromPrivateKey, fromAddress, toAddress, amount, note } = req.body;
+
+    if (!toAddress || !isValidTronAddress(toAddress)) {
+      return res.status(400).json({ success: false, message: 'Invalid recipient TRON address' });
+    }
+
+    if (!amount || Number(amount) <= 0) {
+      return res.status(400).json({ success: false, message: 'Amount must be greater than 0' });
+    }
+
+    const net = getNetworkConfig();
+    const privateKeyToUse = fromPrivateKey || process.env.HOT_WALLET_PRIVATE_KEY;
+
+    if (!privateKeyToUse) {
+      return res.status(400).json({
+        success: false,
+        message: 'No private key provided or configured in HOT_WALLET_PRIVATE_KEY. For client-side TronLink transfers, use the TronLink browser connect option, or run via Testnet Simulator.'
+      });
+    }
+
+    // Execute genuine on-chain transfer via TronWeb
+    const result = await transferTrc20Usdt({
+      fromPrivateKey: privateKeyToUse,
+      toAddress,
+      amount: Number(amount)
+    });
+
+    // Record in database
+    const savedTx = await transactionRepo.create({
+      txHash: result.txHash,
+      fromAddress: result.fromAddress,
+      toAddress: result.toAddress,
+      amount: result.amount,
+      token: 'USDT-TRC20',
+      type: 'WITHDRAWAL',
+      status: 'CONFIRMED',
+      feeTRX: 14.5,
+      network: net.name,
+      isSimulated: false,
+      explorerUrl: result.explorerUrl,
+      meta: { note: note || 'On-chain TRC20 USDT transfer' }
+    });
+
+    // Deduct / update sender wallet balance if tracked
+    const senderWallet = await walletRepo.findByAddress(result.fromAddress);
+    if (senderWallet) {
+      const newBal = Math.max(0, (senderWallet.balanceUSDT || 0) - Number(amount));
+      await walletRepo.updateBalance(result.fromAddress, { balanceUSDT: newBal });
+    }
+
+    res.json({
+      success: true,
+      message: 'TRC20 USDT transfer broadcasted successfully to TRON network',
+      data: {
+        txHash: result.txHash,
+        fromAddress: result.fromAddress,
+        toAddress: result.toAddress,
+        amount: result.amount,
+        explorerUrl: result.explorerUrl,
+        transaction: savedTx
+      }
+    });
+  } catch (error) {
+    console.error('TRC20 transfer error:', error);
+    res.status(500).json({ success: false, message: error.message || 'TRON Blockchain transfer failed' });
+  }
+};
+
+// POST /api/tron/record-external-tx - Record a transaction performed via TronLink on frontend
+const recordExternalTx = async (req, res) => {
+  try {
+    const { txHash, fromAddress, toAddress, amount, type, status, note } = req.body;
+    if (!txHash) {
+      return res.status(400).json({ success: false, message: 'Transaction hash is required' });
+    }
+
+    const net = getNetworkConfig();
+    const existing = await transactionRepo.findByHash(txHash);
+    if (existing) {
+      return res.json({ success: true, message: 'Transaction already recorded', data: existing });
+    }
+
+    const savedTx = await transactionRepo.create({
+      txHash,
+      fromAddress: fromAddress || 'TronLink User',
+      toAddress: toAddress || '',
+      amount: Number(amount) || 0,
+      token: 'USDT-TRC20',
+      type: type || 'TRANSFER',
+      status: status || 'CONFIRMED',
+      network: net.name,
+      isSimulated: false,
+      explorerUrl: `${net.explorer}/#/transaction/${txHash}`,
+      meta: { note: note || 'Broadcasted via TronLink Chrome Extension' }
+    });
+
+    res.status(201).json({ success: true, message: 'Transaction saved to history', data: savedTx });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// GET /api/tron/check-address/:address - Live balance & address validation
+const checkAddress = async (req, res) => {
+  try {
+    const { address } = req.params;
+    const isValid = isValidTronAddress(address);
+
+    if (!isValid) {
+      return res.status(400).json({
+        success: false,
+        isValid: false,
+        message: 'Invalid TRON address format'
+      });
+    }
+
+    const [trxBal, usdtBal] = await Promise.all([
+      getTrxBalance(address),
+      getUsdtBalance(address)
+    ]);
+
+    const net = getNetworkConfig();
+
+    res.json({
+      success: true,
+      isValid: true,
+      address,
+      balanceTRX: trxBal,
+      balanceUSDT: usdtBal,
+      network: net.name,
+      contractAddress: net.usdtContract,
+      explorerUrl: `${net.explorer}/#/address/${address}`
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// GET /api/tron/tx/:txId - Get transaction info from TronGrid
+const getTxInfo = async (req, res) => {
+  try {
+    const { txId } = req.params;
+    const info = await getTransactionDetails(txId);
+    if (!info) {
+      return res.status(404).json({ success: false, message: 'Transaction not found on TRON network' });
+    }
+
+    // Update in DB if existing
+    if (info.confirmed) {
+      await transactionRepo.updateStatus(txId, 'CONFIRMED', info.blockNumber, info.fee);
+    } else if (info.failed) {
+      await transactionRepo.updateStatus(txId, 'FAILED', info.blockNumber, info.fee);
+    }
+
+    res.json({ success: true, data: info });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// GET /api/tron/network - Get network status & configuration
+const getNetworkInfo = (req, res) => {
+  const net = getNetworkConfig();
+  res.json({
+    success: true,
+    currentNetwork: currentNetworkKey,
+    networkDetails: net,
+    supportedNetworks: ['nile', 'shasta', 'mainnet']
+  });
+};
+
+// POST /api/tron/network - Switch network
+const switchNetwork = (req, res) => {
+  const { network } = req.body;
+  const switched = setNetwork(network);
+  if (!switched) {
+    return res.status(400).json({ success: false, message: 'Invalid network. Supported: nile, shasta, mainnet' });
+  }
+  res.json({
+    success: true,
+    message: `Network switched to ${network}`,
+    networkDetails: getNetworkConfig(network)
+  });
+};
+
+module.exports = {
+  transferUsdt,
+  recordExternalTx,
+  checkAddress,
+  getTxInfo,
+  getNetworkInfo,
+  switchNetwork
+};

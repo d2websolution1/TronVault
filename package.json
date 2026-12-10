@@ -1,0 +1,25 @@
+{
+  "name": "tron-trc20-usdt-admin-suite",
+  "version": "1.0.0",
+  "description": "Full-stack TRON TRC-20 USDT Management & Admin Panel (React + Node Express + MongoDB + TronWeb)",
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "backend": "npm --prefix backend run dev",
+    "frontend": "npm --prefix frontend run dev",
+    "dev:backend": "node backend/src/server.js",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build"
+  },
+  "keywords": [
+    "tron",
+    "trc20",
+    "usdt",
+    "tronweb",
+    "trongrid",
+    "admin-panel",
+    "mongodb-atlas",
+    "react"
+  ],
+  "author": "Antigravity",
+  "license": "MIT"
+}
