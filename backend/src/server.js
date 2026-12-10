@@ -26,6 +26,12 @@ if (process.env.NODE_ENV !== 'production') {
   app.use(morgan('dev'));
 }
 
+// Ensure MongoDB connection is initialized in serverless environments
+app.use(async (req, res, next) => {
+  await connectDB();
+  next();
+});
+
 // Routes
 app.use('/api/wallets', walletRoutes);
 app.use('/api/transactions', transactionRoutes);
@@ -87,4 +93,8 @@ const startServer = async () => {
   });
 };
 
-startServer();
+if (require.main === module && !process.env.VERCEL) {
+  startServer();
+}
+
+module.exports = app;
