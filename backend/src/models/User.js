@@ -7,6 +7,12 @@ const UserSchema = new mongoose.Schema(
       required: true,
       trim: true
     },
+    username: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      default: null
+    },
     email: {
       type: String,
       required: true,

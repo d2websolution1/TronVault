@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import LandingPage from './components/LandingPage';
 import AuthView from './components/AuthView';
+import AdminLoginView from './components/AdminLoginView';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
 import DashboardView from './components/DashboardView';
@@ -29,9 +30,21 @@ import {
 } from './services/api';
 import { connectTronLink } from './services/tronlink';
 
+const getInitialViewFromPath = () => {
+  if (typeof window === 'undefined') return 'website';
+  const p = window.location.pathname.toLowerCase();
+  if (p === '/admin' || p.startsWith('/admin/')) return 'admin-login';
+  if (p === '/login' || p === '/register') return 'auth';
+  return 'website';
+};
+
 export default function App() {
-  const [viewMode, setViewMode] = useState('website'); // 'website' | 'auth' | 'portal'
-  const [authInitialMode, setAuthInitialMode] = useState('register');
+  const [viewMode, setViewMode] = useState(getInitialViewFromPath); // 'website' | 'auth' | 'admin-login' | 'portal'
+  const [authInitialMode, setAuthInitialMode] = useState(() =>
+    typeof window !== 'undefined' && window.location.pathname.toLowerCase() === '/login'
+      ? 'login'
+      : 'register'
+  );
   const [currentUser, setCurrentUser] = useState(null);
   const [checkingSession, setCheckingSession] = useState(true);
 
@@ -114,16 +127,41 @@ export default function App() {
     return () => clearInterval(interval);
   }, [currentUser, viewMode, loadData]);
 
+  const navigateView = useCallback((nextView, path = '/') => {
+    setViewMode(nextView);
+    if (typeof window !== 'undefined' && window.location.pathname !== path) {
+      window.history.pushState(null, '', path);
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setViewMode(getInitialViewFromPath());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   const handleOpenAuth = (mode = 'register') => {
     setAuthInitialMode(mode);
-    setViewMode('auth');
+    navigateView('auth', mode === 'login' ? '/login' : '/register');
+  };
+
+  const handleOpenAdminLogin = () => {
+    if (currentUser?.role === 'admin') {
+      setActiveTab('dashboard');
+      setLoadingInitial(true);
+      navigateView('portal', '/admin');
+      return;
+    }
+    navigateView('admin-login', '/admin');
   };
 
   const handleAuthSuccess = (user) => {
     setCurrentUser(user);
     setActiveTab('dashboard');
     setLoadingInitial(true);
-    setViewMode('portal');
+    navigateView('portal', user?.role === 'admin' ? '/admin' : '/');
   };
 
   const handleLogout = () => {
@@ -133,7 +171,7 @@ export default function App() {
     setWallets([]);
     setTransactions([]);
     setActiveTab('dashboard');
-    setViewMode('website');
+    navigateView('website', '/');
   };
 
   // Connect TronLink handler
@@ -241,14 +279,25 @@ export default function App() {
     );
   }
 
+  if (viewMode === 'admin-login' && currentUser?.role !== 'admin') {
+    return (
+      <AdminLoginView
+        onBackToSite={() => navigateView('website', '/')}
+        onGoToUserAuth={() => handleOpenAuth('login')}
+        onAdminLoginSuccess={handleAuthSuccess}
+      />
+    );
+  }
+
   if (viewMode === 'website' || (!currentUser && viewMode !== 'auth')) {
     return (
       <LandingPage
         currentUser={currentUser}
         onOpenAuth={handleOpenAuth}
+        onOpenAdminLogin={handleOpenAdminLogin}
         onEnterPortal={() => {
           setLoadingInitial(true);
-          setViewMode('portal');
+          navigateView('portal', currentUser?.role === 'admin' ? '/admin' : '/');
         }}
       />
     );
@@ -258,7 +307,8 @@ export default function App() {
     return (
       <AuthView
         initialMode={authInitialMode}
-        onBackToSite={() => setViewMode('website')}
+        onBackToSite={() => navigateView('website', '/')}
+        onOpenAdminLogin={handleOpenAdminLogin}
         onAuthSuccess={handleAuthSuccess}
       />
     );
@@ -284,7 +334,7 @@ export default function App() {
         onConnectTronLink={handleConnectTronLink}
         onSyncAll={handleSyncAll}
         onSwitchNetwork={handleSwitchNetwork}
-        onGoToWebsite={() => setViewMode('website')}
+        onGoToWebsite={() => navigateView('website', '/')}
         onLogout={handleLogout}
         isSyncing={isSyncing}
       />

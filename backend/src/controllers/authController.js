@@ -82,17 +82,23 @@ const register = async (req, res) => {
   }
 };
 
-// POST /api/auth/login - Authenticate existing user or admin
+// POST /api/auth/login - Authenticate existing user or admin (by email or username)
 const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return res.status(400).json({ success: false, message: 'Email and password are required.' });
+    const { email, username, identifier, password, requireAdminRole } = req.body;
+    const loginId = identifier || email || username;
+
+    if (!loginId || !password) {
+      return res.status(400).json({ success: false, message: 'Username/email and password are required.' });
     }
 
-    const user = await userRepo.findByEmail(email, true);
+    const user = await userRepo.findByIdentifier(loginId, true);
     if (!user || !verifyPassword(password, user.passwordHash)) {
-      return res.status(401).json({ success: false, message: 'Invalid email or password.' });
+      return res.status(401).json({ success: false, message: 'Invalid username/email or password.' });
+    }
+
+    if (requireAdminRole && user.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Access denied. Administrator privileges required.' });
     }
 
     if (user.isActive === false) {
@@ -104,6 +110,7 @@ const login = async (req, res) => {
     const safeUser = {
       _id: user._id,
       name: user.name,
+      username: user.username || null,
       email: user.email,
       role: user.role,
       walletAddress: user.walletAddress || '',

@@ -138,6 +138,7 @@ const initDefaultData = () => {
     const defaultAdmin = {
       _id: 'usr_admin_1',
       name: 'Platform Admin',
+      username: 'admin',
       email: 'admin@tronvault.io',
       passwordHash: hashPassword(adminPassword),
       role: 'admin',
@@ -175,6 +176,7 @@ const ensureMongoSeeded = async () => {
       const adminPassword = process.env.ADMIN_DEMO_PASSWORD || 'Admin@123';
       await User.create({
         name: 'Platform Admin',
+        username: 'admin',
         email: 'admin@tronvault.io',
         passwordHash: hashPassword(adminPassword),
         role: 'admin',
@@ -218,6 +220,38 @@ const userRepo = {
     }
 
     const memUser = memoryUsers.get(normalized) || null;
+    if (!memUser) return null;
+    return includePassword ? { ...memUser } : sanitizeUser(memUser);
+  },
+
+  async findByIdentifier(identifier, includePassword = false) {
+    const raw = String(identifier || '').trim().toLowerCase();
+    if (!raw) return null;
+    const normalized = raw === 'admin' ? 'admin@tronvault.io' : raw;
+
+    if (isMongoAvailable()) {
+      await ensureMongoSeeded();
+      try {
+        const query = User.findOne({
+          $or: [{ email: normalized }, { email: raw }, { username: raw }]
+        });
+        if (includePassword) query.select('+passwordHash');
+        const user = await query;
+        return includePassword ? user : sanitizeUser(user);
+      } catch (err) {
+        console.warn('MongoDB findByIdentifier failed:', err.message);
+      }
+    }
+
+    let memUser = memoryUsers.get(normalized) || memoryUsers.get(raw) || null;
+    if (!memUser) {
+      for (const u of memoryUsers.values()) {
+        if (u.username && u.username.toLowerCase() === raw) {
+          memUser = u;
+          break;
+        }
+      }
+    }
     if (!memUser) return null;
     return includePassword ? { ...memUser } : sanitizeUser(memUser);
   },

@@ -12,13 +12,14 @@ import {
   Copy,
   Check,
   ArrowRight,
-  Sparkles
+  Shield
 } from 'lucide-react';
 import { registerUser, loginUser, setAuthToken } from '../services/api';
 
 export default function AuthView({
   initialMode = 'register',
   onBackToSite,
+  onOpenAdminLogin,
   onAuthSuccess
 }) {
   const [mode, setMode] = useState(initialMode); // 'register' | 'login'
@@ -77,16 +78,6 @@ export default function AuthView({
     } finally {
       setLoading(false);
     }
-  };
-
-  const fillDemoAdmin = () => {
-    setMode('login');
-    setErrorMsg('');
-    setForm({
-      ...form,
-      email: 'admin@tronvault.io',
-      password: 'Admin@123'
-    });
   };
 
   // Post-registration wallet backup screen
@@ -299,18 +290,18 @@ export default function AuthView({
             </button>
           </form>
 
-          {/* Admin Quick Fill Helper */}
+          {/* Admin Login Page Link */}
           <div className="mt-5 pt-4 border-t border-gray-800 flex items-center justify-between text-[11px]">
             <span className="text-gray-500 flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              <span>Testing Admin Panel?</span>
+              <Shield className="w-3.5 h-3.5 text-red-400" />
+              <span>Platform Operator?</span>
             </span>
             <button
               type="button"
-              onClick={fillDemoAdmin}
+              onClick={onOpenAdminLogin}
               className="text-red-400 hover:text-red-300 font-semibold"
             >
-              Fill Demo Admin Credentials
+              Go to Admin Login &rarr;
             </button>
           </div>
         </div>

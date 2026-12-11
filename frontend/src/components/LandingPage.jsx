@@ -16,13 +16,15 @@ import {
   LayoutDashboard,
   Sparkles,
   Copy,
-  Check
+  Check,
+  Shield
 } from 'lucide-react';
 import { checkAddress, getNetworkInfo } from '../services/api';
 
 export default function LandingPage({
   currentUser,
   onOpenAuth,
+  onOpenAdminLogin,
   onEnterPortal
 }) {
   const [networkInfo, setNetworkInfo] = useState(null);
@@ -125,6 +127,13 @@ export default function LandingPage({
               </button>
             ) : (
               <>
+                <button
+                  onClick={onOpenAdminLogin}
+                  className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl border border-red-500/25 bg-red-500/5 hover:bg-red-500/15 text-red-400 text-xs font-semibold transition-all"
+                >
+                  <Shield className="w-3.5 h-3.5" />
+                  <span>Admin</span>
+                </button>
                 <button
                   onClick={() => onOpenAuth('login')}
                   className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-800 bg-gray-900/70 hover:bg-gray-800 text-gray-200 text-xs font-semibold transition-all"
@@ -559,7 +568,7 @@ export default function LandingPage({
             >
               TronScan Explorer
             </a>
-            <button onClick={() => onOpenAuth('login')} className="hover:text-white transition-colors">
+            <button onClick={onOpenAdminLogin} className="hover:text-red-400 transition-colors">
               Admin Login
             </button>
             <button onClick={() => onOpenAuth('register')} className="hover:text-white transition-colors">
