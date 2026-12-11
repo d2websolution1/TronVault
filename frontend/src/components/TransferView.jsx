@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ArrowLeftRight,
   Send,
@@ -26,6 +26,12 @@ export default function TransferView({
   const [selectedWallet, setSelectedWallet] = useState(wallets[0]?.address || '');
   const [privateKey, setPrivateKey] = useState('');
   const [note, setNote] = useState('');
+
+  useEffect(() => {
+    if (!selectedWallet && wallets.length > 0) {
+      setSelectedWallet(wallets[0].address);
+    }
+  }, [wallets, selectedWallet]);
 
   const [loading, setLoading] = useState(false);
   const [successResult, setSuccessResult] = useState(null);

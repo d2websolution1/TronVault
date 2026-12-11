@@ -1,6 +1,27 @@
 import axios from 'axios';
 
 const API_BASE = '/api';
+const TOKEN_STORAGE_KEY = 'tronvault_auth_token';
+
+export const getStoredToken = () => {
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+};
+
+export const setAuthToken = (token) => {
+  try {
+    if (token) {
+      localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+};
 
 const api = axios.create({
   baseURL: API_BASE,
@@ -9,6 +30,21 @@ const api = axios.create({
   },
 });
 
+api.interceptors.request.use((config) => {
+  const token = getStoredToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+// Auth APIs
+export const registerUser = (data) => api.post('/auth/register', data).then((res) => res.data);
+export const loginUser = (data) => api.post('/auth/login', data).then((res) => res.data);
+export const getMe = () => api.get('/auth/me').then((res) => res.data);
+export const getRegisteredUsers = () => api.get('/auth/users').then((res) => res.data);
+
+// Dashboard & Wallets APIs
 export const getDashboardStats = () => api.get('/admin/dashboard').then((res) => res.data);
 
 export const getWallets = () => api.get('/wallets').then((res) => res.data);

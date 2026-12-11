@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import LandingPage from './components/LandingPage';
+import AuthView from './components/AuthView';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
 import DashboardView from './components/DashboardView';
@@ -7,8 +9,12 @@ import TransferView from './components/TransferView';
 import TransactionHistoryView from './components/TransactionHistoryView';
 import SimulatorView from './components/SimulatorView';
 import SettingsView from './components/SettingsView';
+import UsersAdminView from './components/UsersAdminView';
 
 import {
+  getStoredToken,
+  setAuthToken,
+  getMe,
   getDashboardStats,
   getWallets,
   generateWallet,
@@ -24,12 +30,17 @@ import {
 import { connectTronLink } from './services/tronlink';
 
 export default function App() {
+  const [viewMode, setViewMode] = useState('website'); // 'website' | 'auth' | 'portal'
+  const [authInitialMode, setAuthInitialMode] = useState('register');
+  const [currentUser, setCurrentUser] = useState(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+
   const [activeTab, setActiveTab] = useState('dashboard');
   const [dashboardData, setDashboardData] = useState(null);
   const [wallets, setWallets] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [loadingInitial, setLoadingInitial] = useState(true);
+  const [loadingInitial, setLoadingInitial] = useState(false);
 
   // TronLink state
   const [tronLinkState, setTronLinkState] = useState({
@@ -38,11 +49,15 @@ export default function App() {
     balanceTRX: '0.00'
   });
 
-  // Fetch all initial data
-  const loadData = async () => {
+  // Load portal data (only when authenticated)
+  const loadData = useCallback(async () => {
+    if (!getStoredToken()) return;
     try {
       const [dashRes, walletsRes, txRes] = await Promise.all([
-        getDashboardStats().catch(() => null),
+        getDashboardStats().catch((err) => {
+          if (err.response?.status === 401) throw err;
+          return null;
+        }),
         getWallets().catch(() => ({ data: [] })),
         getTransactions({ limit: 50 }).catch(() => ({ data: [] }))
       ]);
@@ -51,17 +66,75 @@ export default function App() {
       if (walletsRes?.data) setWallets(walletsRes.data);
       if (txRes?.data) setTransactions(txRes.data);
     } catch (err) {
-      console.error('Failed to load dashboard data:', err);
+      if (err.response?.status === 401) {
+        setAuthToken(null);
+        setCurrentUser(null);
+        setViewMode('auth');
+      } else {
+        console.error('Failed to load portal data:', err);
+      }
     } finally {
       setLoadingInitial(false);
     }
+  }, []);
+
+  // Restore existing session on initial load
+  useEffect(() => {
+    const restoreSession = async () => {
+      const token = getStoredToken();
+      if (!token) {
+        setCheckingSession(false);
+        return;
+      }
+
+      try {
+        const res = await getMe();
+        if (res?.data?.user) {
+          setCurrentUser(res.data.user);
+          setViewMode('portal');
+          setLoadingInitial(true);
+        } else {
+          setAuthToken(null);
+        }
+      } catch {
+        setAuthToken(null);
+      } finally {
+        setCheckingSession(false);
+      }
+    };
+
+    restoreSession();
+  }, []);
+
+  // Poll portal data while inside authenticated portal
+  useEffect(() => {
+    if (!currentUser || viewMode !== 'portal') return;
+    loadData();
+    const interval = setInterval(loadData, 20000);
+    return () => clearInterval(interval);
+  }, [currentUser, viewMode, loadData]);
+
+  const handleOpenAuth = (mode = 'register') => {
+    setAuthInitialMode(mode);
+    setViewMode('auth');
   };
 
-  useEffect(() => {
-    loadData();
-    const interval = setInterval(loadData, 20000); // 20s auto refresh
-    return () => clearInterval(interval);
-  }, []);
+  const handleAuthSuccess = (user) => {
+    setCurrentUser(user);
+    setActiveTab('dashboard');
+    setLoadingInitial(true);
+    setViewMode('portal');
+  };
+
+  const handleLogout = () => {
+    setAuthToken(null);
+    setCurrentUser(null);
+    setDashboardData(null);
+    setWallets([]);
+    setTransactions([]);
+    setActiveTab('dashboard');
+    setViewMode('website');
+  };
 
   // Connect TronLink handler
   const handleConnectTronLink = async () => {
@@ -92,7 +165,7 @@ export default function App() {
       await syncWallet(address);
       await loadData();
     } catch (err) {
-      alert(err.message);
+      alert(err.response?.data?.message || err.message);
     }
   };
 
@@ -117,17 +190,17 @@ export default function App() {
       await deleteWallet(address);
       await loadData();
     } catch (err) {
-      alert(err.message);
+      alert(err.response?.data?.message || err.message);
     }
   };
 
-  // Switch network
+  // Switch network (Admin only)
   const handleSwitchNetwork = async (net) => {
     try {
       await switchNetwork(net);
       await loadData();
     } catch (err) {
-      alert(err.message);
+      alert(err.response?.data?.message || err.message);
     }
   };
 
@@ -141,7 +214,7 @@ export default function App() {
       });
       await loadData();
     } catch (err) {
-      alert(err.message);
+      alert(err.response?.data?.message || err.message);
     }
   };
 
@@ -155,41 +228,107 @@ export default function App() {
       });
       await loadData();
     } catch (err) {
-      alert(err.message);
+      alert(err.response?.data?.message || err.message);
     }
   };
+
+  if (checkingSession) {
+    return (
+      <div className="min-h-screen bg-[#0B0F19] flex flex-col items-center justify-center gap-3 text-gray-400">
+        <div className="w-9 h-9 border-2 border-red-500 border-t-transparent rounded-full animate-spin" />
+        <div className="text-xs font-mono">Initializing TRONVault...</div>
+      </div>
+    );
+  }
+
+  if (viewMode === 'website' || (!currentUser && viewMode !== 'auth')) {
+    return (
+      <LandingPage
+        currentUser={currentUser}
+        onOpenAuth={handleOpenAuth}
+        onEnterPortal={() => {
+          setLoadingInitial(true);
+          setViewMode('portal');
+        }}
+      />
+    );
+  }
+
+  if (viewMode === 'auth' && !currentUser) {
+    return (
+      <AuthView
+        initialMode={authInitialMode}
+        onBackToSite={() => setViewMode('website')}
+        onAuthSuccess={handleAuthSuccess}
+      />
+    );
+  }
+
+  const isAdmin = currentUser?.role === 'admin';
+  const mobileTabs = [
+    { id: 'dashboard', label: 'Dashboard' },
+    { id: 'wallets', label: 'Wallets' },
+    { id: 'transfers', label: 'Send' },
+    { id: 'transactions', label: 'History' },
+    { id: 'simulator', label: 'Simulator' },
+    ...(isAdmin ? [{ id: 'users', label: 'Users' }, { id: 'settings', label: 'Config' }] : [])
+  ];
 
   return (
     <div className="min-h-screen bg-[#0B0F19] text-gray-100 flex flex-col font-sans">
       {/* Navbar */}
       <Navbar
+        currentUser={currentUser}
         systemInfo={dashboardData?.system}
         tronLinkState={tronLinkState}
         onConnectTronLink={handleConnectTronLink}
         onSyncAll={handleSyncAll}
         onSwitchNetwork={handleSwitchNetwork}
+        onGoToWebsite={() => setViewMode('website')}
+        onLogout={handleLogout}
         isSyncing={isSyncing}
       />
 
+      {/* Mobile horizontal tab bar */}
+      <div className="md:hidden border-b border-gray-800 bg-[#0B0F19] px-3 py-2 flex items-center gap-1.5 overflow-x-auto">
+        {mobileTabs.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setActiveTab(t.id)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+              activeTab === t.id
+                ? 'bg-red-600 text-white'
+                : 'bg-gray-900 text-gray-400 hover:text-white'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
       <div className="flex-1 flex overflow-hidden">
-        {/* Sidebar */}
-        <Sidebar
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          systemInfo={dashboardData?.system}
-        />
+        {/* Desktop Sidebar */}
+        <div className="hidden md:block">
+          <Sidebar
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            systemInfo={dashboardData?.system}
+            currentUser={currentUser}
+          />
+        </div>
 
         {/* Main Content Area */}
-        <main className="flex-1 overflow-y-auto p-6 lg:p-8">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           {loadingInitial ? (
             <div className="h-64 flex flex-col items-center justify-center gap-3 text-gray-400">
               <div className="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin" />
-              <div className="text-xs font-mono">Loading TRON TRC-20 Admin System...</div>
+              <div className="text-xs font-mono">Loading {isAdmin ? 'Admin Suite' : 'User Wallet'}...</div>
             </div>
           ) : (
             <>
               {activeTab === 'dashboard' && (
                 <DashboardView
+                  currentUser={currentUser}
                   dashboardData={dashboardData}
                   onNavigate={setActiveTab}
                   onQuickSimulateDeposit={handleQuickSimulateDeposit}
@@ -199,6 +338,7 @@ export default function App() {
 
               {activeTab === 'wallets' && (
                 <WalletManagerView
+                  currentUser={currentUser}
                   wallets={wallets}
                   onGenerateWallet={handleGenerateWallet}
                   onImportWallet={handleImportWallet}
@@ -234,7 +374,9 @@ export default function App() {
                 />
               )}
 
-              {activeTab === 'settings' && (
+              {activeTab === 'users' && isAdmin && <UsersAdminView />}
+
+              {activeTab === 'settings' && isAdmin && (
                 <SettingsView
                   systemInfo={dashboardData?.system}
                   onSwitchNetwork={handleSwitchNetwork}

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 
 export default function WalletManagerView({
+  currentUser,
   wallets,
   onGenerateWallet,
   onImportWallet,
@@ -27,6 +28,7 @@ export default function WalletManagerView({
   isSyncing,
   systemInfo
 }) {
+  const isAdmin = currentUser?.role === 'admin';
   const [searchTerm, setSearchTerm] = useState('');
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
@@ -303,8 +305,9 @@ export default function WalletManagerView({
                     className="w-full bg-gray-950 border border-gray-800 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-red-500"
                   >
                     <option value="DEPOSIT">Deposit Gateway</option>
-                    <option value="HOT_WALLET">Hot Operational Wallet</option>
-                    <option value="TREASURY">Treasury Vault</option>
+                    <option value="USER_MANAGED">Personal TRC-20 Wallet</option>
+                    {isAdmin && <option value="HOT_WALLET">Hot Operational Wallet</option>}
+                    {isAdmin && <option value="TREASURY">Treasury Vault</option>}
                   </select>
                 </div>
 
@@ -425,8 +428,8 @@ export default function WalletManagerView({
                 >
                   <option value="USER_MANAGED">User / Partner Managed</option>
                   <option value="DEPOSIT">Deposit Gateway</option>
-                  <option value="HOT_WALLET">Hot Wallet</option>
-                  <option value="TREASURY">Treasury</option>
+                  {isAdmin && <option value="HOT_WALLET">Hot Wallet</option>}
+                  {isAdmin && <option value="TREASURY">Treasury</option>}
                 </select>
               </div>
 

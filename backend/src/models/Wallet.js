@@ -48,6 +48,15 @@ const WalletSchema = new mongoose.Schema(
     notes: {
       type: String,
       default: ''
+    },
+    ownerId: {
+      type: String,
+      default: null,
+      index: true
+    },
+    ownerEmail: {
+      type: String,
+      default: null
     }
   },
   { timestamps: true }

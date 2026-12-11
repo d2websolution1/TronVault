@@ -22,9 +22,12 @@ const simulateDeposit = async (req, res) => {
     const net = getNetworkConfig();
     const txHash = generateMockTxHash();
 
-    // Check if target wallet exists in DB, update its balance
+    // Check if target wallet exists in DB, verify ownership and update its balance
     const wallet = await walletRepo.findByAddress(targetAddress);
     if (wallet) {
+      if (req.user.role !== 'admin' && String(wallet.ownerId) !== req.user.id) {
+        return res.status(403).json({ success: false, message: 'You do not have permission to simulate on this wallet' });
+      }
       const newBal = (wallet.balanceUSDT || 0) + depositAmount;
       await walletRepo.updateBalance(targetAddress, { balanceUSDT: newBal });
     }
@@ -42,6 +45,8 @@ const simulateDeposit = async (req, res) => {
       network: `${net.name} (Simulated)`,
       isSimulated: true,
       explorerUrl: `${net.explorer}/#/transaction/${txHash}`,
+      ownerId: req.user.id,
+      ownerEmail: req.user.email,
       meta: { note: 'Simulated Incoming TRC20 USDT Deposit' }
     });
 
@@ -69,6 +74,9 @@ const simulateWithdrawal = async (req, res) => {
 
     const wallet = await walletRepo.findByAddress(sourceAddress);
     if (wallet) {
+      if (req.user.role !== 'admin' && String(wallet.ownerId) !== req.user.id) {
+        return res.status(403).json({ success: false, message: 'You do not have permission to withdraw from this wallet' });
+      }
       if ((wallet.balanceUSDT || 0) < withdrawalAmount) {
         return res.status(400).json({
           success: false,
@@ -92,6 +100,8 @@ const simulateWithdrawal = async (req, res) => {
       network: `${net.name} (Simulated)`,
       isSimulated: true,
       explorerUrl: `${net.explorer}/#/transaction/${txHash}`,
+      ownerId: req.user.id,
+      ownerEmail: req.user.email,
       meta: { note: 'Simulated Outgoing TRC20 USDT Withdrawal' }
     });
 
@@ -118,6 +128,9 @@ const simulateFaucet = async (req, res) => {
     let newTrx = amountTRX;
 
     if (wallet) {
+      if (req.user.role !== 'admin' && String(wallet.ownerId) !== req.user.id) {
+        return res.status(403).json({ success: false, message: 'You do not have permission to fund this wallet' });
+      }
       newUsdt = (wallet.balanceUSDT || 0) + Number(amountUSDT);
       newTrx = (wallet.balanceTRX || 0) + Number(amountTRX);
       await walletRepo.updateBalance(targetAddress, {
@@ -142,6 +155,8 @@ const simulateFaucet = async (req, res) => {
       network: `${net.name} (Faucet)`,
       isSimulated: true,
       explorerUrl: `${net.explorer}/#/transaction/${txHash}`,
+      ownerId: req.user.id,
+      ownerEmail: req.user.email,
       meta: { note: `Faucet grant: ${amountUSDT} USDT + ${amountTRX} TRX` }
     });
 
@@ -164,7 +179,8 @@ const simulateFaucet = async (req, res) => {
 const simulateBatchTransactions = async (req, res) => {
   try {
     const count = Math.min(10, Math.max(1, Number(req.body.count) || 5));
-    const wallets = await walletRepo.getAll();
+    const scope = req.user.role === 'admin' ? {} : { ownerId: req.user.id };
+    const wallets = await walletRepo.getAll(scope);
     const targetAddress = wallets[0]?.address || 'TY5aCq9H2b47Nq34T1rUeK2G8Y6vN9PmQs';
     const net = getNetworkConfig();
 
@@ -189,6 +205,8 @@ const simulateBatchTransactions = async (req, res) => {
         network: `${net.name} (Batch Simulator)`,
         isSimulated: true,
         explorerUrl: `${net.explorer}/#/transaction/${txHash}`,
+        ownerId: req.user.id,
+        ownerEmail: req.user.email,
         meta: { note: `Simulated transaction batch item #${i + 1}` }
       });
       generated.push(tx);

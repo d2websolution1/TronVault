@@ -9,6 +9,7 @@ const { connectDB } = require('./config/db');
 const { currentNetworkKey, getNetworkConfig } = require('./config/tron');
 
 // Import Route handlers
+const authRoutes = require('./routes/authRoutes');
 const walletRoutes = require('./routes/walletRoutes');
 const transactionRoutes = require('./routes/transactionRoutes');
 const tronRoutes = require('./routes/tronRoutes');
@@ -33,6 +34,7 @@ app.use(async (req, res, next) => {
 });
 
 // Routes
+app.use('/api/auth', authRoutes);
 app.use('/api/wallets', walletRoutes);
 app.use('/api/transactions', transactionRoutes);
 app.use('/api/tron', tronRoutes);

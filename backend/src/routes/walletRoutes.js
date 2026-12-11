@@ -8,6 +8,9 @@ const {
   syncAllWallets,
   deleteWallet
 } = require('../controllers/walletController');
+const { requireAuth } = require('../middleware/authMiddleware');
+
+router.use(requireAuth);
 
 router.get('/', getAllWallets);
 router.post('/generate', generateNewWallet);

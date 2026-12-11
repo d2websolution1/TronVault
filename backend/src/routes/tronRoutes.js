@@ -8,12 +8,13 @@ const {
   getNetworkInfo,
   switchNetwork
 } = require('../controllers/tronController');
+const { requireAuth, requireAdmin } = require('../middleware/authMiddleware');
 
-router.post('/transfer', transferUsdt);
-router.post('/record-external-tx', recordExternalTx);
+router.post('/transfer', requireAuth, transferUsdt);
+router.post('/record-external-tx', requireAuth, recordExternalTx);
 router.get('/check-address/:address', checkAddress);
 router.get('/tx/:txId', getTxInfo);
 router.get('/network', getNetworkInfo);
-router.post('/network', switchNetwork);
+router.post('/network', requireAuth, requireAdmin, switchNetwork);
 
 module.exports = router;

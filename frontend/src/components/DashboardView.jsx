@@ -16,11 +16,13 @@ import {
 } from 'lucide-react';
 
 export default function DashboardView({
+  currentUser,
   dashboardData,
   onNavigate,
   onQuickSimulateDeposit,
   onQuickFaucet
 }) {
+  const isAdmin = currentUser?.role === 'admin';
   const metrics = dashboardData?.metrics || {
     totalUsdtBalance: 0,
     totalTrxBalance: 0,
@@ -28,6 +30,7 @@ export default function DashboardView({
     totalWithdrawalsUsdt: 0,
     total24hVolumeUsdt: 0,
     totalWallets: 0,
+    totalUsers: 0,
     totalTransactions: 0,
     confirmedTxs: 0,
     pendingTxs: 0,
@@ -58,9 +61,13 @@ export default function DashboardView({
               Net: {system.networkName || 'Nile Testnet'}
             </span>
           </div>
-          <h2 className="text-2xl font-bold text-white mt-1">TRON Operations & Admin Overview</h2>
+          <h2 className="text-2xl font-bold text-white mt-1">
+            {isAdmin ? 'TRON Operations & Admin Overview' : `Welcome back, ${currentUser?.name || 'User'}`}
+          </h2>
           <p className="text-xs text-gray-400 mt-0.5">
-            Real-time deposit monitoring, authentic TRC20 transfers, and testnet simulator.
+            {isAdmin
+              ? `Platform-wide custody monitoring across ${metrics.totalUsers || 1} registered accounts and ${metrics.totalWallets} wallets.`
+              : 'Manage your TRC-20 USDT wallet, run testnet deposits, and track your transfers.'}
           </p>
         </div>
 

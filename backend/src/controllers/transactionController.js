@@ -1,16 +1,27 @@
-const { transactionRepo } = require('../utils/dataStore');
+const { transactionRepo, walletRepo } = require('../utils/dataStore');
 const { getTransactionDetails } = require('../utils/tronWebHelper');
 
 // GET /api/transactions - Filterable, searchable transaction history
 const getTransactions = async (req, res) => {
   try {
     const { page = 1, limit = 50, type, status, search } = req.query;
+
+    let ownerFilter = {};
+    if (req.user.role !== 'admin') {
+      const userWallets = await walletRepo.getAll({ ownerId: req.user.id });
+      ownerFilter = {
+        ownerId: req.user.id,
+        walletAddresses: userWallets.map((w) => w.address)
+      };
+    }
+
     const result = await transactionRepo.getAll({
       page: parseInt(page),
       limit: parseInt(limit),
       type,
       status,
-      search
+      search,
+      ...ownerFilter
     });
 
     res.json({
@@ -48,6 +59,18 @@ const getTransactionByHash = async (req, res) => {
 
     if (!tx) {
       return res.status(404).json({ success: false, message: 'Transaction record not found' });
+    }
+
+    if (req.user.role !== 'admin') {
+      const userWallets = await walletRepo.getAll({ ownerId: req.user.id });
+      const addrSet = new Set(userWallets.map((w) => w.address));
+      const isOwner =
+        String(tx.ownerId) === req.user.id ||
+        addrSet.has(tx.fromAddress) ||
+        addrSet.has(tx.toAddress);
+      if (!isOwner) {
+        return res.status(403).json({ success: false, message: 'You do not have permission to view this transaction' });
+      }
     }
 
     res.json({ success: true, data: tx });

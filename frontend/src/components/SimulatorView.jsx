@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Zap,
   Flame,
@@ -23,6 +23,12 @@ export default function SimulatorView({
   onRefreshAll
 }) {
   const [targetWallet, setTargetWallet] = useState(wallets[0]?.address || '');
+
+  useEffect(() => {
+    if (!targetWallet && wallets.length > 0) {
+      setTargetWallet(wallets[0].address);
+    }
+  }, [wallets, targetWallet]);
   const [depositAmount, setDepositAmount] = useState('1000');
   const [withdrawalAmount, setWithdrawalAmount] = useState('500');
   const [withdrawalRecipient, setWithdrawalRecipient] = useState('TR7NHqjekKQxGTCi8q8ZY4pL8otSzgjLj6');

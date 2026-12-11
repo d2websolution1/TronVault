@@ -22,12 +22,13 @@ const transferUsdt = async (req, res) => {
     }
 
     const net = getNetworkConfig();
-    const privateKeyToUse = fromPrivateKey || process.env.HOT_WALLET_PRIVATE_KEY;
+    const privateKeyToUse =
+      fromPrivateKey || (req.user.role === 'admin' ? process.env.HOT_WALLET_PRIVATE_KEY : null);
 
     if (!privateKeyToUse) {
       return res.status(400).json({
         success: false,
-        message: 'No private key provided or configured in HOT_WALLET_PRIVATE_KEY. For client-side TronLink transfers, use the TronLink browser connect option, or run via Testnet Simulator.'
+        message: 'Private key is required for direct transfer (or use TronLink Chrome Extension / Testnet Simulator).'
       });
     }
 
@@ -51,6 +52,8 @@ const transferUsdt = async (req, res) => {
       network: net.name,
       isSimulated: false,
       explorerUrl: result.explorerUrl,
+      ownerId: req.user.id,
+      ownerEmail: req.user.email,
       meta: { note: note || 'On-chain TRC20 USDT transfer' }
     });
 
@@ -104,6 +107,8 @@ const recordExternalTx = async (req, res) => {
       network: net.name,
       isSimulated: false,
       explorerUrl: `${net.explorer}/#/transaction/${txHash}`,
+      ownerId: req.user.id,
+      ownerEmail: req.user.email,
       meta: { note: note || 'Broadcasted via TronLink Chrome Extension' }
     });
 

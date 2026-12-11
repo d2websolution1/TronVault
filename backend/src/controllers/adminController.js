@@ -1,12 +1,20 @@
-const { walletRepo, transactionRepo, isMongoAvailable } = require('../utils/dataStore');
+const { userRepo, walletRepo, transactionRepo, isMongoAvailable } = require('../utils/dataStore');
 const { getNetworkConfig, currentNetworkKey } = require('../config/tron');
 const { getDBStatus } = require('../config/db');
 
-// GET /api/admin/dashboard - Aggregated metrics and analytics for Admin Panel
+// GET /api/admin/dashboard - Aggregated metrics and analytics (role-scoped)
 const getDashboardStats = async (req, res) => {
   try {
-    const wallets = await walletRepo.getAll();
-    const { transactions } = await transactionRepo.getAll({ limit: 1000 });
+    const isAdmin = req.user.role === 'admin';
+    const wallets = await walletRepo.getAll(isAdmin ? {} : { ownerId: req.user.id });
+    const walletAddresses = wallets.map((w) => w.address);
+
+    const { transactions } = await transactionRepo.getAll(
+      isAdmin
+        ? { limit: 1000 }
+        : { limit: 1000, ownerId: req.user.id, walletAddresses }
+    );
+    const totalUsers = isAdmin ? await userRepo.count() : 1;
 
     // Aggregate balances
     const totalUsdtBalance = wallets.reduce((acc, w) => acc + (Number(w.balanceUSDT) || 0), 0);
@@ -76,6 +84,7 @@ const getDashboardStats = async (req, res) => {
           totalWithdrawalsUsdt: parseFloat(totalWithdrawalsUsdt.toFixed(2)),
           total24hVolumeUsdt: parseFloat(total24hVolumeUsdt.toFixed(2)),
           totalWallets: wallets.length,
+          totalUsers,
           totalTransactions: transactions.length,
           confirmedTxs: confirmedCount,
           pendingTxs: pendingCount,

@@ -4,6 +4,9 @@ const {
   getTransactions,
   getTransactionByHash
 } = require('../controllers/transactionController');
+const { requireAuth } = require('../middleware/authMiddleware');
+
+router.use(requireAuth);
 
 router.get('/', getTransactions);
 router.get('/:txHash', getTransactionByHash);

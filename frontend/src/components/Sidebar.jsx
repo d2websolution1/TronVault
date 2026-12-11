@@ -7,22 +7,25 @@ import {
   Zap,
   Sliders,
   ExternalLink,
-  Coins
+  Coins,
+  Users
 } from 'lucide-react';
 
-export default function Sidebar({ activeTab, setActiveTab, systemInfo }) {
+export default function Sidebar({ activeTab, setActiveTab, systemInfo, currentUser }) {
+  const isAdmin = currentUser?.role === 'admin';
+
   const menuItems = [
     {
       id: 'dashboard',
       label: 'Dashboard',
       icon: LayoutDashboard,
-      description: 'Analytics & Overview'
+      description: isAdmin ? 'Platform Analytics' : 'My Portfolio'
     },
     {
       id: 'wallets',
-      label: 'Multi-Wallet',
+      label: isAdmin ? 'Multi-Wallet' : 'My Wallets',
       icon: WalletCards,
-      description: 'Deposit & Hot Wallets'
+      description: isAdmin ? 'Deposit & Hot Wallets' : 'TRC-20 Addresses'
     },
     {
       id: 'transfers',
@@ -42,12 +45,22 @@ export default function Sidebar({ activeTab, setActiveTab, systemInfo }) {
       icon: Zap,
       description: 'Mock Faucet & Flow'
     },
-    {
-      id: 'settings',
-      label: 'TRON Config',
-      icon: Sliders,
-      description: 'APIs & Contracts'
-    }
+    ...(isAdmin
+      ? [
+          {
+            id: 'users',
+            label: 'Registered Users',
+            icon: Users,
+            description: 'Accounts & Balances'
+          },
+          {
+            id: 'settings',
+            label: 'TRON Config',
+            icon: Sliders,
+            description: 'APIs & Contracts'
+          }
+        ]
+      : [])
   ];
 
   return (

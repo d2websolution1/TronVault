@@ -59,6 +59,15 @@ const TransactionSchema = new mongoose.Schema(
     meta: {
       type: mongoose.Schema.Types.Mixed,
       default: {}
+    },
+    ownerId: {
+      type: String,
+      default: null,
+      index: true
+    },
+    ownerEmail: {
+      type: String,
+      default: null
     }
   },
   { timestamps: true }
