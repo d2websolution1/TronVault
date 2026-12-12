@@ -1,5 +1,6 @@
 const { transactionRepo, walletRepo } = require('../utils/dataStore');
 const { getTransactionDetails } = require('../utils/tronWebHelper');
+const { getNetworkConfig } = require('../config/tron');
 
 // GET /api/transactions - Filterable, searchable transaction history
 const getTransactions = async (req, res) => {
@@ -58,7 +59,38 @@ const getTransactionByHash = async (req, res) => {
     }
 
     if (!tx) {
-      return res.status(404).json({ success: false, message: 'Transaction record not found' });
+      // If not in local DB and looks like a 64-char hex TXID, attempt live TronGrid lookup
+      if (/^[a-fA-F0-9]{64}$/.test(txHash)) {
+        const liveInfo = await getTransactionDetails(txHash);
+        if (liveInfo && (liveInfo.rawTx?.txID || liveInfo.blockNumber)) {
+          const net = getNetworkConfig();
+          return res.json({
+            success: true,
+            source: 'trongrid_live',
+            data: {
+              txHash,
+              fromAddress: 'On-Chain TRON Account',
+              toAddress: 'TRC-20 / TRON Contract',
+              amount: 0,
+              token: 'TRON / TRC20',
+              type: 'TRANSFER',
+              status: liveInfo.status || 'CONFIRMED',
+              blockNumber: liveInfo.blockNumber,
+              feeTRX: liveInfo.fee || 0,
+              network: net.name,
+              isSimulated: false,
+              explorerUrl: `${net.explorer}/#/transaction/${txHash}`,
+              createdAt: liveInfo.blockTimeStamp ? new Date(liveInfo.blockTimeStamp) : new Date(),
+              meta: {
+                energyUsage: liveInfo.energyUsage,
+                netUsage: liveInfo.netUsage,
+                source: 'Live TronGrid Query'
+              }
+            }
+          });
+        }
+      }
+      return res.status(404).json({ success: false, message: 'Transaction record not found in ledger or on-chain' });
     }
 
     if (req.user.role !== 'admin') {

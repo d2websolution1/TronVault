@@ -1,9 +1,12 @@
-const { userRepo, walletRepo } = require('../utils/dataStore');
+const { userRepo, walletRepo, auditRepo } = require('../utils/dataStore');
 const { hashPassword, verifyPassword, signToken } = require('../utils/auth');
 const { generateTronWallet } = require('../utils/tronWebHelper');
 const { getNetworkConfig } = require('../config/tron');
 
 const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
+
+const getClientIp = (req) =>
+  req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket?.remoteAddress || '';
 
 // POST /api/auth/register - Register a new user and provision a personal TRC-20 wallet
 const register = async (req, res) => {
@@ -62,6 +65,18 @@ const register = async (req, res) => {
       role: createdUser.role
     });
 
+    await auditRepo.create({
+      action: 'USER_REGISTERED',
+      category: 'AUTH',
+      actorId: createdUser._id,
+      actorEmail: createdUser.email,
+      actorRole: createdUser.role,
+      target: generated.address,
+      status: 'SUCCESS',
+      details: `New account registered with auto-provisioned wallet ${generated.address}`,
+      ipAddress: getClientIp(req)
+    });
+
     res.status(201).json({
       success: true,
       message: 'Account registered and TRC-20 wallet provisioned successfully!',
@@ -94,10 +109,28 @@ const login = async (req, res) => {
 
     const user = await userRepo.findByIdentifier(loginId, true);
     if (!user || !verifyPassword(password, user.passwordHash)) {
+      await auditRepo.create({
+        action: 'LOGIN_FAILED',
+        category: 'AUTH',
+        actorEmail: String(loginId).toLowerCase(),
+        status: 'WARNING',
+        details: `Failed login attempt for "${loginId}"`,
+        ipAddress: getClientIp(req)
+      });
       return res.status(401).json({ success: false, message: 'Invalid username/email or password.' });
     }
 
     if (requireAdminRole && user.role !== 'admin') {
+      await auditRepo.create({
+        action: 'ADMIN_LOGIN_DENIED',
+        category: 'AUTH',
+        actorId: user._id,
+        actorEmail: user.email,
+        actorRole: user.role,
+        status: 'WARNING',
+        details: `Non-admin account attempted /admin login`,
+        ipAddress: getClientIp(req)
+      });
       return res.status(403).json({ success: false, message: 'Access denied. Administrator privileges required.' });
     }
 
@@ -113,6 +146,9 @@ const login = async (req, res) => {
       username: user.username || null,
       email: user.email,
       role: user.role,
+      phone: user.phone || '',
+      loginAlertsEnabled: user.loginAlertsEnabled ?? true,
+      twoFactorEnabled: user.twoFactorEnabled ?? false,
       walletAddress: user.walletAddress || '',
       isActive: user.isActive,
       createdAt: user.createdAt
@@ -122,6 +158,17 @@ const login = async (req, res) => {
       id: String(user._id),
       email: user.email,
       role: user.role
+    });
+
+    await auditRepo.create({
+      action: user.role === 'admin' ? 'ADMIN_LOGIN' : 'USER_LOGIN',
+      category: 'AUTH',
+      actorId: user._id,
+      actorEmail: user.email,
+      actorRole: user.role,
+      status: 'SUCCESS',
+      details: `${user.role === 'admin' ? 'Administrator' : 'User'} signed in`,
+      ipAddress: getClientIp(req)
     });
 
     res.json({
@@ -195,9 +242,130 @@ const listUsers = async (req, res) => {
   }
 };
 
+// PUT /api/auth/profile - Update current user's profile and security preferences
+const updateProfile = async (req, res) => {
+  try {
+    const { name, phone, loginAlertsEnabled, twoFactorEnabled, walletAddress } = req.body;
+    const updates = {};
+    if (name !== undefined) {
+      if (String(name).trim().length < 2) {
+        return res.status(400).json({ success: false, message: 'Name must be at least 2 characters.' });
+      }
+      updates.name = name;
+    }
+    if (phone !== undefined) updates.phone = phone;
+    if (loginAlertsEnabled !== undefined) updates.loginAlertsEnabled = loginAlertsEnabled;
+    if (twoFactorEnabled !== undefined) updates.twoFactorEnabled = twoFactorEnabled;
+    if (walletAddress !== undefined) updates.walletAddress = walletAddress;
+
+    const updated = await userRepo.updateUser(req.user.id, updates);
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    await auditRepo.create({
+      action: 'PROFILE_UPDATED',
+      category: 'AUTH',
+      actorId: req.user.id,
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      status: 'SUCCESS',
+      details: `Updated profile/security settings`,
+      ipAddress: getClientIp(req)
+    });
+
+    res.json({ success: true, message: 'Profile & security settings updated', data: updated });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// PUT /api/auth/change-password - Change current user's password
+const changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword || String(newPassword).length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Current password and a new password (min 6 chars) are required.'
+      });
+    }
+
+    const user = await userRepo.findById(req.user.id, true);
+    if (!user || !verifyPassword(currentPassword, user.passwordHash)) {
+      return res.status(401).json({ success: false, message: 'Current password is incorrect.' });
+    }
+
+    const newHash = hashPassword(newPassword);
+    await userRepo.updatePassword(req.user.id, newHash);
+
+    await auditRepo.create({
+      action: 'PASSWORD_CHANGED',
+      category: 'AUTH',
+      actorId: req.user.id,
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      status: 'SUCCESS',
+      details: 'Password updated by account owner',
+      ipAddress: getClientIp(req)
+    });
+
+    res.json({ success: true, message: 'Password updated successfully' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// GET /api/auth/my-audit - Get authenticated user's own recent activity logs
+const getMyAuditLogs = async (req, res) => {
+  try {
+    const result = await auditRepo.getAll({ actorId: req.user.id, limit: 25 });
+    res.json({ success: true, data: result.logs });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// PATCH /api/auth/users/:id - Admin only: update user status or role
+const updateUserByAdmin = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { isActive, role } = req.body;
+
+    if (String(id) === String(req.user.id) && isActive === false) {
+      return res.status(400).json({ success: false, message: 'Cannot deactivate your own active admin account.' });
+    }
+
+    const updated = await userRepo.updateUser(id, { isActive, role });
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    await auditRepo.create({
+      action: 'USER_UPDATED',
+      category: 'ADMIN',
+      actorId: req.user.id,
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      target: updated.email,
+      status: 'SUCCESS',
+      details: `Updated user ${updated.email} (active=${updated.isActive}, role=${updated.role})`,
+      ipAddress: getClientIp(req)
+    });
+
+    res.json({ success: true, message: 'User account updated', data: updated });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 module.exports = {
   register,
   login,
   getMe,
-  listUsers
+  listUsers,
+  updateProfile,
+  changePassword,
+  getMyAuditLogs,
+  updateUserByAdmin
 };

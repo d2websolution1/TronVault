@@ -2,12 +2,14 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const Wallet = require('../models/Wallet');
 const Transaction = require('../models/Transaction');
+const AuditLog = require('../models/AuditLog');
 const { hashPassword } = require('./auth');
 
 // In-memory store fallback (used when MongoDB is offline / not configured)
 const memoryUsers = new Map(); // keyed by lowercase email
 const memoryWallets = new Map(); // keyed by address
 const memoryTransactions = new Map(); // keyed by txHash
+const memoryAuditLogs = []; // newest first
 
 let mongoSeeded = false;
 
@@ -256,14 +258,16 @@ const userRepo = {
     return includePassword ? { ...memUser } : sanitizeUser(memUser);
   },
 
-  async findById(id) {
+  async findById(id, includePassword = false) {
     if (!id) return null;
     if (isMongoAvailable()) {
       await ensureMongoSeeded();
       try {
         if (mongoose.Types.ObjectId.isValid(id)) {
-          const user = await User.findById(id);
-          if (user) return sanitizeUser(user);
+          const query = User.findById(id);
+          if (includePassword) query.select('+passwordHash');
+          const user = await query;
+          if (user) return includePassword ? user : sanitizeUser(user);
         }
       } catch (err) {
         console.warn('MongoDB findById failed:', err.message);
@@ -272,7 +276,7 @@ const userRepo = {
 
     for (const u of memoryUsers.values()) {
       if (String(u._id) === String(id)) {
-        return sanitizeUser(u);
+        return includePassword ? { ...u } : sanitizeUser(u);
       }
     }
     return null;
@@ -337,6 +341,56 @@ const userRepo = {
         u.updatedAt = new Date();
       }
     }
+  },
+
+  async updateUser(id, updates) {
+    const allowed = {};
+    if (updates.name !== undefined) allowed.name = String(updates.name).trim();
+    if (updates.phone !== undefined) allowed.phone = String(updates.phone).trim();
+    if (updates.walletAddress !== undefined) allowed.walletAddress = String(updates.walletAddress).trim();
+    if (updates.loginAlertsEnabled !== undefined) allowed.loginAlertsEnabled = Boolean(updates.loginAlertsEnabled);
+    if (updates.twoFactorEnabled !== undefined) allowed.twoFactorEnabled = Boolean(updates.twoFactorEnabled);
+    if (updates.isActive !== undefined) allowed.isActive = Boolean(updates.isActive);
+    if (updates.role !== undefined && ['user', 'admin'].includes(updates.role)) allowed.role = updates.role;
+
+    if (isMongoAvailable()) {
+      try {
+        if (mongoose.Types.ObjectId.isValid(id)) {
+          const updated = await User.findByIdAndUpdate(id, { $set: allowed }, { new: true });
+          return sanitizeUser(updated);
+        }
+      } catch (err) {
+        console.warn('MongoDB updateUser failed:', err.message);
+      }
+    }
+
+    for (const u of memoryUsers.values()) {
+      if (String(u._id) === String(id)) {
+        Object.assign(u, allowed, { updatedAt: new Date() });
+        return sanitizeUser(u);
+      }
+    }
+    return null;
+  },
+
+  async updatePassword(id, passwordHash) {
+    if (isMongoAvailable()) {
+      try {
+        if (mongoose.Types.ObjectId.isValid(id)) {
+          await User.updateOne({ _id: id }, { $set: { passwordHash } });
+          return true;
+        }
+      } catch (err) {}
+    }
+
+    for (const u of memoryUsers.values()) {
+      if (String(u._id) === String(id)) {
+        u.passwordHash = passwordHash;
+        u.updatedAt = new Date();
+        return true;
+      }
+    }
+    return false;
   },
 
   async getAll() {
@@ -569,10 +623,99 @@ const transactionRepo = {
   }
 };
 
+// Audit Log Repository
+const auditRepo = {
+  async create(entry) {
+    const payload = {
+      action: entry.action || 'SYSTEM_EVENT',
+      category: entry.category || 'SYSTEM',
+      actorId: entry.actorId ? String(entry.actorId) : null,
+      actorEmail: entry.actorEmail || 'system',
+      actorRole: entry.actorRole || 'user',
+      target: entry.target || '',
+      status: entry.status || 'SUCCESS',
+      details: entry.details || '',
+      ipAddress: entry.ipAddress || '',
+      meta: entry.meta || {}
+    };
+
+    if (isMongoAvailable()) {
+      try {
+        return await AuditLog.create(payload);
+      } catch (err) {
+        console.warn('MongoDB auditRepo.create failed:', err.message);
+      }
+    }
+
+    const memEntry = {
+      _id: `aud_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      ...payload,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    memoryAuditLogs.unshift(memEntry);
+    if (memoryAuditLogs.length > 500) memoryAuditLogs.pop();
+    return memEntry;
+  },
+
+  async getAll({ page = 1, limit = 50, category, search, actorId } = {}) {
+    if (isMongoAvailable()) {
+      try {
+        const andConditions = [];
+        if (category && category !== 'ALL') andConditions.push({ category });
+        if (actorId) andConditions.push({ actorId: String(actorId) });
+        if (search) {
+          andConditions.push({
+            $or: [
+              { action: { $regex: search, $options: 'i' } },
+              { actorEmail: { $regex: search, $options: 'i' } },
+              { target: { $regex: search, $options: 'i' } },
+              { details: { $regex: search, $options: 'i' } }
+            ]
+          });
+        }
+        const query = andConditions.length > 0 ? { $and: andConditions } : {};
+        const total = await AuditLog.countDocuments(query);
+        const logs = await AuditLog.find(query)
+          .sort({ createdAt: -1 })
+          .skip((page - 1) * limit)
+          .limit(limit);
+        return { logs, total, page: Number(page), limit: Number(limit) };
+      } catch (err) {
+        console.warn('MongoDB auditRepo.getAll failed:', err.message);
+      }
+    }
+
+    let items = [...memoryAuditLogs];
+    if (category && category !== 'ALL') items = items.filter((l) => l.category === category);
+    if (actorId) items = items.filter((l) => String(l.actorId) === String(actorId));
+    if (search) {
+      const q = search.toLowerCase();
+      items = items.filter(
+        (l) =>
+          l.action?.toLowerCase().includes(q) ||
+          l.actorEmail?.toLowerCase().includes(q) ||
+          l.target?.toLowerCase().includes(q) ||
+          l.details?.toLowerCase().includes(q)
+      );
+    }
+    items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const total = items.length;
+    const startIndex = (page - 1) * limit;
+    return {
+      logs: items.slice(startIndex, startIndex + limit),
+      total,
+      page: Number(page),
+      limit: Number(limit)
+    };
+  }
+};
+
 module.exports = {
   userRepo,
   walletRepo,
   transactionRepo,
+  auditRepo,
   isMongoAvailable,
   ensureMongoSeeded
 };

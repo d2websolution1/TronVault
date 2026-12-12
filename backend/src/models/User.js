@@ -35,6 +35,19 @@ const UserSchema = new mongoose.Schema(
       default: '',
       trim: true
     },
+    phone: {
+      type: String,
+      default: '',
+      trim: true
+    },
+    loginAlertsEnabled: {
+      type: Boolean,
+      default: true
+    },
+    twoFactorEnabled: {
+      type: Boolean,
+      default: false
+    },
     isActive: {
       type: Boolean,
       default: true

@@ -38,19 +38,28 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Auth APIs
+// Auth & Profile APIs
 export const registerUser = (data) => api.post('/auth/register', data).then((res) => res.data);
 export const loginUser = (data) => api.post('/auth/login', data).then((res) => res.data);
 export const getMe = () => api.get('/auth/me').then((res) => res.data);
+export const updateProfile = (data) => api.put('/auth/profile', data).then((res) => res.data);
+export const changePassword = (data) => api.put('/auth/change-password', data).then((res) => res.data);
+export const getMyAuditLogs = () => api.get('/auth/my-audit').then((res) => res.data);
 export const getRegisteredUsers = () => api.get('/auth/users').then((res) => res.data);
+export const updateUserByAdmin = (id, data) => api.patch(`/auth/users/${id}`, data).then((res) => res.data);
 
-// Dashboard & Wallets APIs
-export const getDashboardStats = () => api.get('/admin/dashboard').then((res) => res.data);
+// Dashboard, Monitor & Audit APIs
+export const getDashboardStats = (range = '30d') =>
+  api.get('/admin/dashboard', { params: { range } }).then((res) => res.data);
+export const getAuditLogs = (params) => api.get('/admin/audit-logs', { params }).then((res) => res.data);
+export const getSystemMonitor = () => api.get('/admin/monitor').then((res) => res.data);
 
 export const getWallets = () => api.get('/wallets').then((res) => res.data);
 export const generateWallet = (data) => api.post('/wallets/generate', data).then((res) => res.data);
 export const importWallet = (data) => api.post('/wallets/import', data).then((res) => res.data);
 export const syncWallet = (address) => api.post(`/wallets/${address}/sync`).then((res) => res.data);
+export const syncWalletTransactions = (address) =>
+  api.post(`/wallets/${address}/sync-transactions`).then((res) => res.data);
 export const syncAllWallets = () => api.post('/wallets/sync-all').then((res) => res.data);
 export const deleteWallet = (address) => api.delete(`/wallets/${address}`).then((res) => res.data);
 

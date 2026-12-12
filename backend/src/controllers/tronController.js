@@ -5,7 +5,7 @@ const {
   transferTrc20Usdt,
   getTransactionDetails
 } = require('../utils/tronWebHelper');
-const { transactionRepo, walletRepo } = require('../utils/dataStore');
+const { transactionRepo, walletRepo, auditRepo } = require('../utils/dataStore');
 const { getNetworkConfig, setNetwork, currentNetworkKey } = require('../config/tron');
 
 // POST /api/tron/transfer - Execute authentic TRC20 USDT Transfer
@@ -64,6 +64,17 @@ const transferUsdt = async (req, res) => {
       await walletRepo.updateBalance(result.fromAddress, { balanceUSDT: newBal });
     }
 
+    await auditRepo.create({
+      action: 'USDT_TRANSFER',
+      category: 'TRANSFER',
+      actorId: req.user.id,
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      target: result.txHash,
+      status: 'SUCCESS',
+      details: `Sent ${result.amount} USDT to ${result.toAddress}`
+    });
+
     res.json({
       success: true,
       message: 'TRC20 USDT transfer broadcasted successfully to TRON network',
@@ -110,6 +121,17 @@ const recordExternalTx = async (req, res) => {
       ownerId: req.user.id,
       ownerEmail: req.user.email,
       meta: { note: note || 'Broadcasted via TronLink Chrome Extension' }
+    });
+
+    await auditRepo.create({
+      action: 'TRONLINK_TX_RECORDED',
+      category: 'TRANSFER',
+      actorId: req.user.id,
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      target: txHash,
+      status: 'SUCCESS',
+      details: `Recorded TronLink transfer of ${Number(amount) || 0} USDT`
     });
 
     res.status(201).json({ success: true, message: 'Transaction saved to history', data: savedTx });
@@ -188,12 +210,22 @@ const getNetworkInfo = (req, res) => {
 };
 
 // POST /api/tron/network - Switch network
-const switchNetwork = (req, res) => {
+const switchNetwork = async (req, res) => {
   const { network } = req.body;
   const switched = setNetwork(network);
   if (!switched) {
     return res.status(400).json({ success: false, message: 'Invalid network. Supported: nile, shasta, mainnet' });
   }
+  await auditRepo.create({
+    action: 'NETWORK_SWITCHED',
+    category: 'ADMIN',
+    actorId: req.user.id,
+    actorEmail: req.user.email,
+    actorRole: req.user.role,
+    target: network,
+    status: 'SUCCESS',
+    details: `Switched active TRON network to ${network}`
+  });
   res.json({
     success: true,
     message: `Network switched to ${network}`,

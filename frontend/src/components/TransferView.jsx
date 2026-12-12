@@ -34,22 +34,36 @@ export default function TransferView({
   }, [wallets, selectedWallet]);
 
   const [loading, setLoading] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [successResult, setSuccessResult] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
 
   // Validate TRON address
   const isValidAddress = recipient.startsWith('T') && recipient.length === 34;
 
-  const handleTransfer = async (e) => {
+  const handleOpenConfirm = (e) => {
     e.preventDefault();
+    setErrorMsg('');
+    setSuccessResult(null);
+
+    if (!recipient || !amount || Number(amount) <= 0) {
+      setErrorMsg('Please enter a valid recipient address and amount.');
+      return;
+    }
+    if (transferMode === 'tronlink' && !tronLinkState?.connected) {
+      setErrorMsg('TronLink is not connected. Connect TronLink from Connect Wallet or top bar first.');
+      return;
+    }
+    setShowConfirmModal(true);
+  };
+
+  const executeTransfer = async () => {
+    setShowConfirmModal(false);
     setLoading(true);
     setErrorMsg('');
     setSuccessResult(null);
 
     try {
-      if (!recipient || !amount || Number(amount) <= 0) {
-        throw new Error('Please enter a valid recipient address and amount.');
-      }
 
       if (transferMode === 'tronlink') {
         if (!tronLinkState?.connected) {
@@ -218,7 +232,7 @@ export default function TransferView({
           </div>
         )}
 
-        <form onSubmit={handleTransfer} className="space-y-4 text-xs">
+        <form onSubmit={handleOpenConfirm} className="space-y-4 text-xs">
           {/* Mode-specific source selection */}
           {transferMode === 'tronlink' && (
             <div className="p-3.5 rounded-xl bg-gray-950/80 border border-gray-800">
@@ -371,13 +385,69 @@ export default function TransferView({
             <span>
               {loading
                 ? 'Broadcasting to TRON...'
-                : transferMode === 'simulation'
-                ? 'Execute Simulated Transfer'
-                : 'Confirm & Send USDT'}
+                : 'Review & Confirm Transfer'}
             </span>
           </button>
         </form>
       </div>
+
+      {/* Confirmation Modal */}
+      {showConfirmModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-gray-900 border border-gray-800 rounded-2xl p-6 shadow-2xl space-y-4 text-xs">
+            <h3 className="text-base font-bold text-white">Confirm TRC-20 USDT Transfer</h3>
+            <p className="text-gray-400">
+              Review recipient address, amount, and estimated network fee before broadcasting.
+            </p>
+
+            <div className="space-y-2.5 p-4 rounded-xl bg-gray-950 border border-gray-800 font-mono">
+              <div className="flex justify-between">
+                <span className="text-gray-500 font-sans">Mode</span>
+                <span className="text-white font-sans font-semibold uppercase">{transferMode}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500 font-sans">From</span>
+                <span className="text-gray-300">
+                  {transferMode === 'tronlink'
+                    ? tronLinkState?.address?.substring(0, 12) + '...'
+                    : (selectedWallet || 'Hot Wallet').substring(0, 12) + '...'}
+                </span>
+              </div>
+              <div>
+                <div className="text-gray-500 font-sans">Recipient</div>
+                <div className="text-cyan-400 break-all">{recipient}</div>
+              </div>
+              <div className="flex justify-between pt-2 border-t border-gray-800">
+                <span className="text-gray-500 font-sans">Amount</span>
+                <span className="text-emerald-400 font-bold text-sm">{amount} USDT</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500 font-sans">Network Fee</span>
+                <span className="text-amber-400">
+                  {transferMode === 'simulation' ? '0 TRX (Simulated)' : '~13.7 TRX (Energy)'}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowConfirmModal(false)}
+                className="flex-1 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={executeTransfer}
+                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold"
+              >
+                Confirm &amp; Send
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

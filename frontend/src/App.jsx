@@ -4,13 +4,25 @@ import AuthView from './components/AuthView';
 import AdminLoginView from './components/AdminLoginView';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
-import DashboardView from './components/DashboardView';
+
+// Admin Views
+import AdminDashboardView from './components/AdminDashboardView';
+import UsersAdminView from './components/UsersAdminView';
+import ApiMonitorView from './components/ApiMonitorView';
+import AuditLogsView from './components/AuditLogsView';
+import SimulatorView from './components/SimulatorView';
+import SettingsView from './components/SettingsView';
+
+// User Views
+import UserDashboardView from './components/UserDashboardView';
+import ConnectWalletView from './components/ConnectWalletView';
+import ReceiveUsdtView from './components/ReceiveUsdtView';
+import UserProfileView from './components/UserProfileView';
+
+// Shared Views
 import WalletManagerView from './components/WalletManagerView';
 import TransferView from './components/TransferView';
 import TransactionHistoryView from './components/TransactionHistoryView';
-import SimulatorView from './components/SimulatorView';
-import SettingsView from './components/SettingsView';
-import UsersAdminView from './components/UsersAdminView';
 
 import {
   getStoredToken,
@@ -28,7 +40,7 @@ import {
   simulateDeposit,
   simulateFaucet
 } from './services/api';
-import { connectTronLink } from './services/tronlink';
+import { connectTronLink, subscribeTronLinkEvents } from './services/tronlink';
 
 const getInitialViewFromPath = () => {
   if (typeof window === 'undefined') return 'website';
@@ -39,7 +51,7 @@ const getInitialViewFromPath = () => {
 };
 
 export default function App() {
-  const [viewMode, setViewMode] = useState(getInitialViewFromPath); // 'website' | 'auth' | 'admin-login' | 'portal'
+  const [viewMode, setViewMode] = useState(getInitialViewFromPath);
   const [authInitialMode, setAuthInitialMode] = useState(() =>
     typeof window !== 'undefined' && window.location.pathname.toLowerCase() === '/login'
       ? 'login'
@@ -49,6 +61,7 @@ export default function App() {
   const [checkingSession, setCheckingSession] = useState(true);
 
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [selectedRange, setSelectedRange] = useState('30d');
   const [dashboardData, setDashboardData] = useState(null);
   const [wallets, setWallets] = useState([]);
   const [transactions, setTransactions] = useState([]);
@@ -59,20 +72,22 @@ export default function App() {
   const [tronLinkState, setTronLinkState] = useState({
     connected: false,
     address: '',
-    balanceTRX: '0.00'
+    balanceTRX: '0.00',
+    balanceUSDT: '0.00'
   });
 
   // Load portal data (only when authenticated)
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (rangeOverride = null) => {
     if (!getStoredToken()) return;
+    const rangeToUse = rangeOverride || selectedRange;
     try {
       const [dashRes, walletsRes, txRes] = await Promise.all([
-        getDashboardStats().catch((err) => {
+        getDashboardStats(rangeToUse).catch((err) => {
           if (err.response?.status === 401) throw err;
           return null;
         }),
         getWallets().catch(() => ({ data: [] })),
-        getTransactions({ limit: 50 }).catch(() => ({ data: [] }))
+        getTransactions({ limit: 100 }).catch(() => ({ data: [] }))
       ]);
 
       if (dashRes?.data) setDashboardData(dashRes.data);
@@ -89,7 +104,7 @@ export default function App() {
     } finally {
       setLoadingInitial(false);
     }
-  }, []);
+  }, [selectedRange]);
 
   // Restore existing session on initial load
   useEffect(() => {
@@ -123,9 +138,30 @@ export default function App() {
   useEffect(() => {
     if (!currentUser || viewMode !== 'portal') return;
     loadData();
-    const interval = setInterval(loadData, 20000);
+    const interval = setInterval(() => loadData(), 20000);
     return () => clearInterval(interval);
   }, [currentUser, viewMode, loadData]);
+
+  // Subscribe to TronLink account/chain changes
+  useEffect(() => {
+    const unsub = subscribeTronLinkEvents(
+      () => {
+        if (tronLinkState.connected) {
+          connectTronLink(dashboardData?.system?.usdtContract)
+            .then(setTronLinkState)
+            .catch(() => {});
+        }
+      },
+      () => {
+        if (tronLinkState.connected) {
+          connectTronLink(dashboardData?.system?.usdtContract)
+            .then(setTronLinkState)
+            .catch(() => {});
+        }
+      }
+    );
+    return unsub;
+  }, [tronLinkState.connected, dashboardData?.system?.usdtContract]);
 
   const navigateView = useCallback((nextView, path = '/') => {
     setViewMode(nextView);
@@ -177,7 +213,7 @@ export default function App() {
   // Connect TronLink handler
   const handleConnectTronLink = async () => {
     try {
-      const res = await connectTronLink();
+      const res = await connectTronLink(dashboardData?.system?.usdtContract);
       setTronLinkState(res);
     } catch (err) {
       alert(err.message);
@@ -242,12 +278,13 @@ export default function App() {
     }
   };
 
-  // Quick actions from dashboard
-  const handleQuickSimulateDeposit = async () => {
-    if (wallets.length === 0) return alert('No wallet available');
+  // Quick actions
+  const handleQuickSimulateDeposit = async (targetAddr = null) => {
+    const addr = targetAddr || wallets[0]?.address;
+    if (!addr) return alert('No wallet available');
     try {
       await simulateDeposit({
-        targetAddress: wallets[0].address,
+        targetAddress: addr,
         amount: 1000
       });
       await loadData();
@@ -268,6 +305,11 @@ export default function App() {
     } catch (err) {
       alert(err.response?.data?.message || err.message);
     }
+  };
+
+  const handleChangeRange = (nextRange) => {
+    setSelectedRange(nextRange);
+    loadData(nextRange);
   };
 
   if (checkingSession) {
@@ -315,17 +357,30 @@ export default function App() {
   }
 
   const isAdmin = currentUser?.role === 'admin';
-  const mobileTabs = [
-    { id: 'dashboard', label: 'Dashboard' },
-    { id: 'wallets', label: 'Wallets' },
-    { id: 'transfers', label: 'Send' },
-    { id: 'transactions', label: 'History' },
-    { id: 'simulator', label: 'Simulator' },
-    ...(isAdmin ? [{ id: 'users', label: 'Users' }, { id: 'settings', label: 'Config' }] : [])
-  ];
+  const mobileTabs = isAdmin
+    ? [
+        { id: 'dashboard', label: 'Dashboard' },
+        { id: 'users', label: 'Users' },
+        { id: 'wallets', label: 'Wallets' },
+        { id: 'transactions', label: 'TXIDs' },
+        { id: 'transfers', label: 'Send' },
+        { id: 'simulator', label: 'Sim' },
+        { id: 'monitor', label: 'Monitor' },
+        { id: 'audit', label: 'Audit' },
+        { id: 'settings', label: 'Config' }
+      ]
+    : [
+        { id: 'dashboard', label: 'Overview' },
+        { id: 'connect', label: 'Connect' },
+        { id: 'receive', label: 'Receive' },
+        { id: 'transfers', label: 'Send' },
+        { id: 'transactions', label: 'History' },
+        { id: 'wallets', label: 'Wallets' },
+        { id: 'profile', label: 'Profile' }
+      ];
 
   return (
-    <div className="min-h-screen bg-[#0B0F19] text-gray-100 flex flex-col font-sans">
+    <div className={`min-h-screen text-gray-100 flex flex-col font-sans ${isAdmin ? 'bg-[#0A0E17]' : 'bg-[#05070C]'}`}>
       {/* Navbar */}
       <Navbar
         currentUser={currentUser}
@@ -340,14 +395,16 @@ export default function App() {
       />
 
       {/* Mobile horizontal tab bar */}
-      <div className="md:hidden border-b border-gray-800 bg-[#0B0F19] px-3 py-2 flex items-center gap-1.5 overflow-x-auto">
+      <div className="md:hidden border-b border-gray-800 bg-[#070B12] px-3 py-2 flex items-center gap-1.5 overflow-x-auto">
         {mobileTabs.map((t) => (
           <button
             key={t.id}
             onClick={() => setActiveTab(t.id)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
               activeTab === t.id
-                ? 'bg-red-600 text-white'
+                ? isAdmin
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-white text-gray-950 font-bold'
                 : 'bg-gray-900 text-gray-400 hover:text-white'
             }`}
           >
@@ -364,6 +421,7 @@ export default function App() {
             setActiveTab={setActiveTab}
             systemInfo={dashboardData?.system}
             currentUser={currentUser}
+            onLogout={handleLogout}
           />
         </div>
 
@@ -371,21 +429,65 @@ export default function App() {
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           {loadingInitial ? (
             <div className="h-64 flex flex-col items-center justify-center gap-3 text-gray-400">
-              <div className="w-8 h-8 border-2 border-red-500 border-t-transparent rounded-full animate-spin" />
-              <div className="text-xs font-mono">Loading {isAdmin ? 'Admin Suite' : 'User Wallet'}...</div>
+              <div className="w-8 h-8 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
+              <div className="text-xs font-mono">Loading {isAdmin ? 'TRONBackOffice Suite' : 'TRON User Wallet'}...</div>
             </div>
           ) : (
             <>
-              {activeTab === 'dashboard' && (
-                <DashboardView
-                  currentUser={currentUser}
-                  dashboardData={dashboardData}
-                  onNavigate={setActiveTab}
-                  onQuickSimulateDeposit={handleQuickSimulateDeposit}
-                  onQuickFaucet={handleQuickFaucet}
+              {/* Dashboard (Role-differentiated UI!) */}
+              {activeTab === 'dashboard' &&
+                (isAdmin ? (
+                  <AdminDashboardView
+                    dashboardData={dashboardData}
+                    selectedRange={selectedRange}
+                    onChangeRange={handleChangeRange}
+                    onRefresh={() => loadData()}
+                    isRefreshing={isSyncing}
+                    onNavigate={setActiveTab}
+                  />
+                ) : (
+                  <UserDashboardView
+                    currentUser={currentUser}
+                    dashboardData={dashboardData}
+                    wallets={wallets}
+                    tronLinkState={tronLinkState}
+                    onNavigate={setActiveTab}
+                    onQuickFaucet={handleQuickFaucet}
+                    onSyncAll={handleSyncAll}
+                    isSyncing={isSyncing}
+                  />
+                ))}
+
+              {/* User-specific pages */}
+              {activeTab === 'connect' && !isAdmin && (
+                <ConnectWalletView
+                  tronLinkState={tronLinkState}
+                  onConnectTronLink={handleConnectTronLink}
+                  onImportWallet={handleImportWallet}
+                  wallets={wallets}
+                  systemInfo={dashboardData?.system}
                 />
               )}
 
+              {activeTab === 'receive' && !isAdmin && (
+                <ReceiveUsdtView
+                  wallets={wallets}
+                  systemInfo={dashboardData?.system}
+                  onSyncWallet={handleSyncWallet}
+                  onSimulateDeposit={handleQuickSimulateDeposit}
+                  onRefreshAll={() => loadData()}
+                />
+              )}
+
+              {activeTab === 'profile' && !isAdmin && (
+                <UserProfileView
+                  currentUser={currentUser}
+                  wallets={wallets}
+                  onUserUpdated={(updated) => setCurrentUser(updated)}
+                />
+              )}
+
+              {/* Shared pages */}
               {activeTab === 'wallets' && (
                 <WalletManagerView
                   currentUser={currentUser}
@@ -405,7 +507,7 @@ export default function App() {
                   wallets={wallets}
                   systemInfo={dashboardData?.system}
                   tronLinkState={tronLinkState}
-                  onRefreshAll={loadData}
+                  onRefreshAll={() => loadData()}
                 />
               )}
 
@@ -413,18 +515,20 @@ export default function App() {
                 <TransactionHistoryView
                   transactions={transactions}
                   systemInfo={dashboardData?.system}
-                  onRefresh={loadData}
+                  onRefresh={() => loadData()}
                 />
               )}
 
-              {activeTab === 'simulator' && (
-                <SimulatorView
-                  wallets={wallets}
-                  onRefreshAll={loadData}
-                />
-              )}
-
+              {/* Admin-only pages */}
               {activeTab === 'users' && isAdmin && <UsersAdminView />}
+
+              {activeTab === 'simulator' && isAdmin && (
+                <SimulatorView wallets={wallets} onRefreshAll={() => loadData()} />
+              )}
+
+              {activeTab === 'monitor' && isAdmin && <ApiMonitorView />}
+
+              {activeTab === 'audit' && isAdmin && <AuditLogsView />}
 
               {activeTab === 'settings' && isAdmin && (
                 <SettingsView

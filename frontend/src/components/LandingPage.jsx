@@ -503,6 +503,75 @@ export default function LandingPage({
         </div>
       </section>
 
+      {/* Blockchain Infrastructure & Third-Party Ecosystem */}
+      <section className="py-16 border-t border-gray-800/80 bg-gray-900/20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+            <div>
+              <h2 className="text-2xl font-bold text-white">Powered by Official TRON Infrastructure</h2>
+              <p className="text-xs text-gray-400 mt-1">
+                Real-time blockchain connectivity via TronGrid REST &amp; RPC nodes, TronLink browser signing, and TronWeb SDK.
+              </p>
+            </div>
+            <div className="flex items-center gap-4 text-xs">
+              <a
+                href="https://www.trongrid.io/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-cyan-400 hover:text-cyan-300 font-semibold"
+              >
+                <span>trongrid.io</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+              <a
+                href="https://www.tronlink.org/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-red-400 hover:text-red-300 font-semibold"
+              >
+                <span>tronlink.org</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+            {[
+              {
+                name: 'TronGrid API',
+                badge: 'Required',
+                desc: 'High-availability TRON FullNode RPC & /v1/accounts TRC-20 history API with TRON-PRO-API-KEY credit scaling.'
+              },
+              {
+                name: 'TronLink Wallet',
+                badge: 'Required',
+                desc: 'TIP-1102 Chrome extension integration (eth_requestAccounts & window.tron.tronWeb) for user-signed transfers.'
+              },
+              {
+                name: 'TronWeb SDK v6',
+                badge: 'Required',
+                desc: 'Server & client smart contract execution, keypair generation, base58 validation, and energy fee handling.'
+              },
+              {
+                name: 'TronScan & Cloud',
+                badge: 'Live Audit',
+                desc: 'On-chain TXID verification links, MongoDB Atlas persistence, and serverless Vercel global deployment.'
+              }
+            ].map((item) => (
+              <div key={item.name} className="p-5 rounded-2xl bg-gray-900/70 border border-gray-800 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-sm text-white">{item.name}</span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                    {item.badge}
+                  </span>
+                </div>
+                <p className="text-gray-400 leading-relaxed">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Security & Architecture */}
       <section id="security" className="py-16 border-t border-gray-800/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

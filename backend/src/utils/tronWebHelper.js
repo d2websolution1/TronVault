@@ -1,3 +1,4 @@
+const axios = require('axios');
 const { defaultTronWeb, createTronWebInstance, getNetworkConfig } = require('../config/tron');
 const trc20Abi = require('./trc20Abi');
 
@@ -149,6 +150,118 @@ const getTransactionDetails = async (txId, tronWebInstance = defaultTronWeb) => 
   }
 };
 
+/**
+ * Query TRC-20 USDT transfer history from TronGrid v1 REST API
+ * Endpoint: GET /v1/accounts/{address}/transactions/trc20
+ */
+const getTrc20TransactionsFromTronGrid = async (address, limit = 20) => {
+  if (!isValidTronAddress(address)) return [];
+  const net = getNetworkConfig();
+  const baseHost = process.env.TRON_FULL_HOST || net.fullHost;
+  const contractAddr = process.env.USDT_CONTRACT_ADDRESS || net.usdtContract;
+  const headers = {};
+  if (process.env.TRONGRID_API_KEY) {
+    headers['TRON-PRO-API-KEY'] = process.env.TRONGRID_API_KEY;
+  }
+
+  try {
+    const url = `${baseHost}/v1/accounts/${address}/transactions/trc20`;
+    const resp = await axios.get(url, {
+      params: {
+        limit,
+        contract_address: contractAddr
+      },
+      headers,
+      timeout: 7000
+    });
+
+    const rows = resp.data?.data || [];
+    return rows.map((item) => {
+      const decimals = Number(item.token_info?.decimals ?? USDT_DECIMALS);
+      const amount = Number(item.value || 0) / Math.pow(10, decimals);
+      const isIncoming = item.to === address;
+      return {
+        txHash: item.transaction_id,
+        fromAddress: item.from,
+        toAddress: item.to,
+        amount: parseFloat(amount.toFixed(6)),
+        token: item.token_info?.symbol ? `${item.token_info.symbol}-TRC20` : 'USDT-TRC20',
+        type: isIncoming ? 'DEPOSIT' : 'WITHDRAWAL',
+        status: 'CONFIRMED',
+        blockNumber: item.block_timestamp ? Math.floor(item.block_timestamp / 1000) : null,
+        feeTRX: 0,
+        network: net.name,
+        isSimulated: false,
+        explorerUrl: `${net.explorer}/#/transaction/${item.transaction_id}`,
+        createdAt: item.block_timestamp ? new Date(item.block_timestamp) : new Date()
+      };
+    });
+  } catch (err) {
+    console.warn(`TronGrid v1 TRC20 history warning for ${address}:`, err.response?.status || err.message);
+    return [];
+  }
+};
+
+/**
+ * Live ping check for TronGrid FullNode RPC & TronScan API
+ */
+const getChainHealthSnapshot = async () => {
+  const net = getNetworkConfig();
+  const baseHost = process.env.TRON_FULL_HOST || net.fullHost;
+  const headers = {};
+  if (process.env.TRONGRID_API_KEY) {
+    headers['TRON-PRO-API-KEY'] = process.env.TRONGRID_API_KEY;
+  }
+
+  const startRpc = Date.now();
+  let rpcOnline = false;
+  let blockNumber = null;
+  let rpcError = null;
+
+  try {
+    const block = await defaultTronWeb.trx.getCurrentBlock();
+    rpcOnline = Boolean(block?.block_header?.raw_data?.number);
+    blockNumber = block?.block_header?.raw_data?.number || null;
+  } catch (err) {
+    rpcError = err.message;
+  }
+  const rpcLatencyMs = Date.now() - startRpc;
+
+  const startV1 = Date.now();
+  let tronGridV1Online = false;
+  let tronGridV1Status = null;
+  try {
+    const res = await axios.get(`${baseHost}/v1/blocks/latest/events`, {
+      params: { limit: 1 },
+      headers,
+      timeout: 5000
+    });
+    tronGridV1Online = res.status === 200;
+    tronGridV1Status = res.status;
+  } catch (err) {
+    tronGridV1Status = err.response?.status || 503;
+  }
+  const v1LatencyMs = Date.now() - startV1;
+
+  return {
+    network: net.name,
+    fullHost: baseHost,
+    usdtContract: process.env.USDT_CONTRACT_ADDRESS || net.usdtContract,
+    hasApiKey: Boolean(process.env.TRONGRID_API_KEY),
+    rpc: {
+      online: rpcOnline,
+      latencyMs: rpcLatencyMs,
+      latestBlock: blockNumber,
+      error: rpcError
+    },
+    tronGridV1: {
+      online: tronGridV1Online,
+      latencyMs: v1LatencyMs,
+      statusCode: tronGridV1Status
+    }
+  };
+};
+
 module.exports = {
   USDT_DECIMALS,
   isValidTronAddress,
@@ -156,5 +269,7 @@ module.exports = {
   getTrxBalance,
   getUsdtBalance,
   transferTrc20Usdt,
-  getTransactionDetails
+  getTransactionDetails,
+  getTrc20TransactionsFromTronGrid,
+  getChainHealthSnapshot
 };

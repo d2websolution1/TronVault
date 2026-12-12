@@ -1,4 +1,4 @@
-const { transactionRepo, walletRepo } = require('../utils/dataStore');
+const { transactionRepo, walletRepo, auditRepo } = require('../utils/dataStore');
 const { getNetworkConfig } = require('../config/tron');
 
 // Helper to generate realistic 64-char hex TRON transaction hash
@@ -48,6 +48,17 @@ const simulateDeposit = async (req, res) => {
       ownerId: req.user.id,
       ownerEmail: req.user.email,
       meta: { note: 'Simulated Incoming TRC20 USDT Deposit' }
+    });
+
+    await auditRepo.create({
+      action: 'SIMULATOR_DEPOSIT',
+      category: 'SIMULATOR',
+      actorId: req.user.id,
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      target: targetAddress,
+      status: 'SUCCESS',
+      details: `Simulated +${depositAmount} USDT deposit`
     });
 
     res.status(201).json({
@@ -105,6 +116,17 @@ const simulateWithdrawal = async (req, res) => {
       meta: { note: 'Simulated Outgoing TRC20 USDT Withdrawal' }
     });
 
+    await auditRepo.create({
+      action: 'SIMULATOR_WITHDRAWAL',
+      category: 'SIMULATOR',
+      actorId: req.user.id,
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      target: recipientAddress,
+      status: 'SUCCESS',
+      details: `Simulated -${withdrawalAmount} USDT withdrawal from ${sourceAddress}`
+    });
+
     res.status(201).json({
       success: true,
       message: `Simulated withdrawal of ${withdrawalAmount} USDT processed successfully!`,
@@ -158,6 +180,17 @@ const simulateFaucet = async (req, res) => {
       ownerId: req.user.id,
       ownerEmail: req.user.email,
       meta: { note: `Faucet grant: ${amountUSDT} USDT + ${amountTRX} TRX` }
+    });
+
+    await auditRepo.create({
+      action: 'SIMULATOR_FAUCET',
+      category: 'SIMULATOR',
+      actorId: req.user.id,
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      target: targetAddress,
+      status: 'SUCCESS',
+      details: `Claimed testnet faucet (+${amountUSDT} USDT, +${amountTRX} TRX)`
     });
 
     res.json({
