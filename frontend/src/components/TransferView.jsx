@@ -109,8 +109,11 @@ export default function TransferView({
         });
       } else {
         // Simulation transfer
+        if (!selectedWallet) {
+          throw new Error('Please select or create a wallet first.');
+        }
         const res = await simulateWithdrawal({
-          sourceAddress: selectedWallet || 'TY5aCq9H2b47Nq34T1rUeK2G8Y6vN9PmQs',
+          sourceAddress: selectedWallet,
           recipientAddress: recipient,
           amount: Number(amount)
         });

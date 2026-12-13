@@ -1,3 +1,4 @@
+const axios = require('axios');
 const {
   isValidTronAddress,
   getTrxBalance,
@@ -7,6 +8,8 @@ const {
 } = require('../utils/tronWebHelper');
 const { transactionRepo, walletRepo, auditRepo } = require('../utils/dataStore');
 const { getNetworkConfig, setNetwork, currentNetworkKey } = require('../config/tron');
+
+let cachedTrxPrice = { usd: null, updatedAt: 0 };
 
 // POST /api/tron/transfer - Execute authentic TRC20 USDT Transfer
 const transferUsdt = async (req, res) => {
@@ -48,7 +51,7 @@ const transferUsdt = async (req, res) => {
       token: 'USDT-TRC20',
       type: 'WITHDRAWAL',
       status: 'CONFIRMED',
-      feeTRX: 14.5,
+      feeTRX: 0,
       network: net.name,
       isSimulated: false,
       explorerUrl: result.explorerUrl,
@@ -233,11 +236,34 @@ const switchNetwork = async (req, res) => {
   });
 };
 
+// GET /api/tron/price - Live TRX/USDT market price from CoinGecko
+const getTrxPrice = async (req, res) => {
+  try {
+    const now = Date.now();
+    if (cachedTrxPrice.usd && now - cachedTrxPrice.updatedAt < 60000) {
+      return res.json({ success: true, data: { trxUsd: cachedTrxPrice.usd, source: 'coingecko-cache' } });
+    }
+    const resp = await axios.get('https://api.coingecko.com/api/v3/simple/price', {
+      params: { ids: 'tron', vs_currencies: 'usd' },
+      timeout: 4000
+    });
+    const usd = Number(resp.data?.tron?.usd);
+    if (usd > 0) {
+      cachedTrxPrice = { usd, updatedAt: now };
+      return res.json({ success: true, data: { trxUsd: usd, source: 'coingecko' } });
+    }
+    res.json({ success: true, data: { trxUsd: cachedTrxPrice.usd || null, source: 'unavailable' } });
+  } catch (err) {
+    res.json({ success: true, data: { trxUsd: cachedTrxPrice.usd || null, source: 'unavailable' } });
+  }
+};
+
 module.exports = {
   transferUsdt,
   recordExternalTx,
   checkAddress,
   getTxInfo,
   getNetworkInfo,
-  switchNetwork
+  switchNetwork,
+  getTrxPrice
 };

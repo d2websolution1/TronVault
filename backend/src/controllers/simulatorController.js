@@ -214,7 +214,13 @@ const simulateBatchTransactions = async (req, res) => {
     const count = Math.min(10, Math.max(1, Number(req.body.count) || 5));
     const scope = req.user.role === 'admin' ? {} : { ownerId: req.user.id };
     const wallets = await walletRepo.getAll(scope);
-    const targetAddress = wallets[0]?.address || 'TY5aCq9H2b47Nq34T1rUeK2G8Y6vN9PmQs';
+    if (wallets.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Create or import at least one real wallet first before running batch simulation.'
+      });
+    }
+    const targetAddress = wallets[0].address;
     const net = getNetworkConfig();
 
     const generated = [];

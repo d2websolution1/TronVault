@@ -70,6 +70,7 @@ export const transferUsdt = (data) => api.post('/tron/transfer', data).then((res
 export const recordExternalTx = (data) => api.post('/tron/record-external-tx', data).then((res) => res.data);
 export const checkAddress = (address) => api.get(`/tron/check-address/${address}`).then((res) => res.data);
 export const getNetworkInfo = () => api.get('/tron/network').then((res) => res.data);
+export const getTrxPrice = () => api.get('/tron/price').then((res) => res.data);
 export const switchNetwork = (network) => api.post('/tron/network', { network }).then((res) => res.data);
 
 // Simulator APIs

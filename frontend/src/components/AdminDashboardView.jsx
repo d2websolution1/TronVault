@@ -20,14 +20,14 @@ const RANGES = [
 ];
 
 const SparkBars = ({ values = [], barColor = 'bg-white/35' }) => {
-  const pts = values.length > 0 ? values : [15, 25, 18, 35, 22, 48, 30, 55, 42, 60];
+  const pts = values.length > 0 ? values : [0, 0, 0, 0, 0, 0];
   const max = Math.max(...pts, 1);
   return (
     <div className="flex items-end gap-1 h-7 mt-3">
       {pts.slice(-12).map((v, i) => (
         <div
           key={i}
-          style={{ height: `${Math.max(16, Math.round((v / max) * 100))}%` }}
+          style={{ height: `${v > 0 ? Math.max(18, Math.round((v / max) * 100)) : 8}%` }}
           className={`flex-1 rounded-t-sm ${barColor}`}
         />
       ))}
@@ -187,7 +187,7 @@ export default function AdminDashboardView({
           <div className="text-[11px] text-blue-100/85 mt-0.5">
             Click to manage users &rarr;
           </div>
-          <SparkBars values={chartData.map((d) => (d.registrations || 0) + 1)} />
+          <SparkBars values={chartData.map((d) => d.registrations || 0)} />
         </div>
 
         {/* Card 4: Connected Wallets */}
@@ -203,7 +203,7 @@ export default function AdminDashboardView({
           <div className="text-[11px] text-purple-100/85 mt-0.5">
             Reserve: ${Number(metrics.totalUsdtBalance || 0).toLocaleString()} USDT
           </div>
-          <SparkBars values={chartData.map((d) => (d.walletsCreated || 0) + 1)} />
+          <SparkBars values={chartData.map((d) => d.walletsCreated || 0)} />
         </div>
 
         {/* Card 5: Pending & Confirmed */}

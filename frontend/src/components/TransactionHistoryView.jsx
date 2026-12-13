@@ -254,7 +254,7 @@ export default function TransactionHistoryView({
                     </td>
 
                     <td className="py-3 text-[11px] font-mono text-gray-400">
-                      <div>#{tx.blockNumber || '49821...'}</div>
+                      <div>{tx.blockNumber ? `#${tx.blockNumber}` : '-'}</div>
                       <div className="text-[10px] text-gray-500">{tx.feeTRX ? `${tx.feeTRX} TRX` : '0 TRX'}</div>
                     </td>
 
@@ -360,11 +360,11 @@ export default function TransactionHistoryView({
               <div className="grid grid-cols-2 gap-3 text-gray-400">
                 <div className="p-2.5 rounded-lg bg-gray-950 border border-gray-800">
                   <span className="text-[10px] text-gray-500 block">Block Number</span>
-                  <span className="font-mono text-white">#{selectedTx.blockNumber || '49821430'}</span>
+                  <span className="font-mono text-white">{selectedTx.blockNumber ? `#${selectedTx.blockNumber}` : 'N/A'}</span>
                 </div>
                 <div className="p-2.5 rounded-lg bg-gray-950 border border-gray-800">
                   <span className="text-[10px] text-gray-500 block">Fee</span>
-                  <span className="font-mono text-white">{selectedTx.feeTRX || 13.5} TRX</span>
+                  <span className="font-mono text-white">{selectedTx.feeTRX ?? 0} TRX</span>
                 </div>
               </div>
             </div>

@@ -6,7 +6,8 @@ const {
   checkAddress,
   getTxInfo,
   getNetworkInfo,
-  switchNetwork
+  switchNetwork,
+  getTrxPrice
 } = require('../controllers/tronController');
 const { requireAuth, requireAdmin } = require('../middleware/authMiddleware');
 
@@ -15,6 +16,7 @@ router.post('/record-external-tx', requireAuth, recordExternalTx);
 router.get('/check-address/:address', checkAddress);
 router.get('/tx/:txId', getTxInfo);
 router.get('/network', getNetworkInfo);
+router.get('/price', getTrxPrice);
 router.post('/network', requireAuth, requireAdmin, switchNetwork);
 
 module.exports = router;

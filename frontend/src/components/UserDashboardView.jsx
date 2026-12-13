@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Copy,
   Check,
@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Wallet
 } from 'lucide-react';
+import { getTrxPrice } from '../services/api';
 
 const RingStat = ({ percent, color, label, value }) => {
   const r = 26;
@@ -54,9 +55,18 @@ export default function UserDashboardView({
 }) {
   const [balanceTab, setBalanceTab] = useState('available'); // 'available' | 'pending'
   const [chartAsset, setChartAsset] = useState('USDT'); // 'USDT' | 'TRX' | 'USD'
-  const [swapInput, setSwapInput] = useState('742.31');
+  const [swapInput, setSwapInput] = useState('100');
   const [swapFromTrx, setSwapFromTrx] = useState(true);
   const [copiedAddr, setCopiedAddr] = useState(false);
+  const [trxPrice, setTrxPrice] = useState(null);
+
+  useEffect(() => {
+    getTrxPrice()
+      .then((res) => {
+        if (res?.data?.trxUsd) setTrxPrice(Number(res.data.trxUsd));
+      })
+      .catch(() => {});
+  }, []);
 
   const metrics = dashboardData?.metrics || {
     totalUsdtBalance: 0,
@@ -84,21 +94,22 @@ export default function UserDashboardView({
     setTimeout(() => setCopiedAddr(false), 2000);
   };
 
-  // Live TRX <-> USDT reference conversion (1 TRX ~ 0.165 USDT)
-  const TRX_PRICE_USDT = 0.165;
+  // Live TRX <-> USDT market conversion from CoinGecko via backend
   const parsedInput = parseFloat(swapInput) || 0;
-  const convertedOutput = swapFromTrx
-    ? (parsedInput * TRX_PRICE_USDT).toFixed(2)
-    : (parsedInput / TRX_PRICE_USDT).toFixed(2);
+  const convertedOutput = !trxPrice
+    ? '--'
+    : swapFromTrx
+    ? (parsedInput * trxPrice).toFixed(2)
+    : (parsedInput / trxPrice).toFixed(2);
 
-  // Build SVG smooth area path for Coin Value chart
+  // Build SVG smooth area path strictly from real chartData
   const series = chartData.length > 0
     ? chartData.map((d) =>
         chartAsset === 'TRX'
-          ? Math.max(10, (d.total || 0) * 6 + Number(metrics.totalTrxBalance || 0))
-          : Math.max(10, (d.deposits || 0) - (d.withdrawals || 0) + Number(metrics.totalUsdtBalance || 100))
+          ? Number(d.total || 0)
+          : Math.max(0, Number(d.deposits || 0) - Number(d.withdrawals || 0))
       )
-    : [120, 180, 150, 240, 210, 310, 290];
+    : [0, 0, 0, 0, 0, 0, 0];
 
   const maxVal = Math.max(...series, 1);
   const minVal = Math.min(...series, 0);
@@ -329,7 +340,7 @@ export default function UserDashboardView({
               </div>
 
               <div className="text-center text-[11px] font-mono text-gray-400 pt-2 border-t border-gray-800">
-                1 TRX &asymp; {TRX_PRICE_USDT} USDT
+                {trxPrice ? `1 TRX = ${trxPrice} USDT (Live Market)` : 'Fetching live TRX market rate...'}
               </div>
             </div>
 

@@ -20,120 +20,6 @@ const sanitizeUser = (user) => {
   return obj;
 };
 
-const getDefaultWalletsData = () => [
-  {
-    _id: 'w_hot_1',
-    address: 'TY5aCq9H2b47Nq34T1rUeK2G8Y6vN9PmQs',
-    hexAddress: '41f4d924197e4128f742f1f5062a42b10a26d7c711',
-    label: 'Main Operational Hot Wallet',
-    type: 'HOT_WALLET',
-    balanceUSDT: 50000.0,
-    balanceTRX: 1250.5,
-    lastSyncedAt: new Date(),
-    isActive: true,
-    network: 'nile',
-    notes: 'Default hot wallet for automated withdrawals and liquidity',
-    ownerId: null,
-    ownerEmail: 'admin@tronvault.io',
-    createdAt: new Date(),
-    updatedAt: new Date()
-  },
-  {
-    _id: 'w_dep_1',
-    address: 'TGJ52j5t2wJvW12P98bT3Q7fJk2eN8sQpL',
-    hexAddress: '4143a5796dfb2e2d9620b78d3876e5d808f3284a12',
-    label: 'User Deposit Gateway #1',
-    type: 'DEPOSIT',
-    balanceUSDT: 12450.0,
-    balanceTRX: 84.2,
-    lastSyncedAt: new Date(),
-    isActive: true,
-    network: 'nile',
-    notes: 'Customer deposit pool address',
-    ownerId: null,
-    ownerEmail: 'admin@tronvault.io',
-    createdAt: new Date(),
-    updatedAt: new Date()
-  },
-  {
-    _id: 'w_dep_2',
-    address: 'TL9bN45M8vC2xP1qZ7eW6rT8yU3iO0pAsD',
-    hexAddress: '4172b84920c75691e8473bb61358319f3d61129b14',
-    label: 'VIP Custody Vault',
-    type: 'TREASURY',
-    balanceUSDT: 185000.0,
-    balanceTRX: 4500.0,
-    lastSyncedAt: new Date(),
-    isActive: true,
-    network: 'nile',
-    notes: 'Cold storage reserve',
-    ownerId: null,
-    ownerEmail: 'admin@tronvault.io',
-    createdAt: new Date(),
-    updatedAt: new Date()
-  }
-];
-
-const getDefaultTransactionsData = () => [
-  {
-    _id: 'tx_1',
-    txHash: '98d3480838dbd2c0b315ca9418640fae41846b4e4776110f06fce961d6f51cb7',
-    fromAddress: 'TXLAQ63Xg1NAzckPwKHvzw7CSEmLMEqcdj',
-    toAddress: 'TGJ52j5t2wJvW12P98bT3Q7fJk2eN8sQpL',
-    amount: 2500.0,
-    token: 'USDT-TRC20',
-    type: 'DEPOSIT',
-    status: 'CONFIRMED',
-    blockNumber: 49821430,
-    feeTRX: 13.82,
-    network: 'nile',
-    isSimulated: false,
-    explorerUrl: 'https://nile.tronscan.org/#/transaction/98d3480838dbd2c0b315ca9418640fae41846b4e4776110f06fce961d6f51cb7',
-    ownerId: null,
-    ownerEmail: 'admin@tronvault.io',
-    createdAt: new Date(Date.now() - 1000 * 60 * 25),
-    updatedAt: new Date(Date.now() - 1000 * 60 * 25)
-  },
-  {
-    _id: 'tx_2',
-    txHash: 'e4a29cf05d6cb251c6e18f2d6582a89c933dae5d89f13d808c1d354b38bf2ca1',
-    fromAddress: 'TY5aCq9H2b47Nq34T1rUeK2G8Y6vN9PmQs',
-    toAddress: 'TR7NHqjekKQxGTCi8q8ZY4pL8otSzgjLj6',
-    amount: 1200.0,
-    token: 'USDT-TRC20',
-    type: 'WITHDRAWAL',
-    status: 'CONFIRMED',
-    blockNumber: 49821210,
-    feeTRX: 27.5,
-    network: 'nile',
-    isSimulated: false,
-    explorerUrl: 'https://nile.tronscan.org/#/transaction/e4a29cf05d6cb251c6e18f2d6582a89c933dae5d89f13d808c1d354b38bf2ca1',
-    ownerId: null,
-    ownerEmail: 'admin@tronvault.io',
-    createdAt: new Date(Date.now() - 1000 * 60 * 90),
-    updatedAt: new Date(Date.now() - 1000 * 60 * 90)
-  },
-  {
-    _id: 'tx_3',
-    txHash: '73b841a0e9fcb11a9e88e1a5f643e2189d287bb16da32454a819b5c21ef9a2c3',
-    fromAddress: 'TGJ52j5t2wJvW12P98bT3Q7fJk2eN8sQpL',
-    toAddress: 'TY5aCq9H2b47Nq34T1rUeK2G8Y6vN9PmQs',
-    amount: 850.0,
-    token: 'USDT-TRC20',
-    type: 'TRANSFER',
-    status: 'CONFIRMED',
-    blockNumber: 49820980,
-    feeTRX: 14.1,
-    network: 'nile',
-    isSimulated: true,
-    explorerUrl: 'https://nile.tronscan.org/#/transaction/73b841a0e9fcb11a9e88e1a5f643e2189d287bb16da32454a819b5c21ef9a2c3',
-    ownerId: null,
-    ownerEmail: 'admin@tronvault.io',
-    createdAt: new Date(Date.now() - 1000 * 60 * 180),
-    updatedAt: new Date(Date.now() - 1000 * 60 * 180)
-  }
-];
-
 const initDefaultData = () => {
   if (memoryUsers.size === 0) {
     const adminPassword = process.env.ADMIN_DEMO_PASSWORD || 'Admin@123';
@@ -144,21 +30,13 @@ const initDefaultData = () => {
       email: 'admin@tronvault.io',
       passwordHash: hashPassword(adminPassword),
       role: 'admin',
-      walletAddress: 'TY5aCq9H2b47Nq34T1rUeK2G8Y6vN9PmQs',
+      walletAddress: '',
       isActive: true,
       lastLoginAt: null,
       createdAt: new Date(),
       updatedAt: new Date()
     };
     memoryUsers.set(defaultAdmin.email, defaultAdmin);
-  }
-
-  if (memoryWallets.size === 0) {
-    getDefaultWalletsData().forEach((w) => memoryWallets.set(w.address, w));
-  }
-
-  if (memoryTransactions.size === 0) {
-    getDefaultTransactionsData().forEach((t) => memoryTransactions.set(t.txHash, t));
   }
 };
 
@@ -167,7 +45,7 @@ initDefaultData();
 const isMongoAvailable = () => mongoose.connection.readyState === 1;
 
 /**
- * Seed initial admin & platform demo wallets into an empty MongoDB database once.
+ * Ensure an initial Admin account exists in an empty MongoDB database (no fake wallets or fake transactions).
  */
 const ensureMongoSeeded = async () => {
   if (mongoSeeded || !isMongoAvailable()) return;
@@ -182,24 +60,12 @@ const ensureMongoSeeded = async () => {
         email: 'admin@tronvault.io',
         passwordHash: hashPassword(adminPassword),
         role: 'admin',
-        walletAddress: 'TY5aCq9H2b47Nq34T1rUeK2G8Y6vN9PmQs',
+        walletAddress: '',
         isActive: true
       });
     }
-
-    const walletCount = await Wallet.countDocuments();
-    if (walletCount === 0) {
-      const seedWallets = getDefaultWalletsData().map(({ _id, ...rest }) => rest);
-      await Wallet.insertMany(seedWallets, { ordered: false }).catch(() => {});
-    }
-
-    const txCount = await Transaction.countDocuments();
-    if (txCount === 0) {
-      const seedTxs = getDefaultTransactionsData().map(({ _id, ...rest }) => rest);
-      await Transaction.insertMany(seedTxs, { ordered: false }).catch(() => {});
-    }
   } catch (err) {
-    console.warn('MongoDB initial seed check skipped:', err.message);
+    console.warn('MongoDB initial admin check skipped:', err.message);
   }
 };
 
