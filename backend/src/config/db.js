@@ -7,6 +7,10 @@ const connectDB = async () => {
     return mongoose.connection;
   }
 
+  if (mongoose.connection.readyState === 0 && connectionPromise) {
+    connectionPromise = null;
+  }
+
   if (connectionPromise) {
     return connectionPromise;
   }

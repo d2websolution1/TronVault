@@ -1,5 +1,5 @@
 const { verifyToken } = require('../utils/auth');
-const { userRepo } = require('../utils/dataStore');
+const { userRepo, isMongoAvailable } = require('../utils/dataStore');
 
 const extractBearerToken = (req) => {
   const authHeader = req.headers.authorization || '';
@@ -16,7 +16,23 @@ const attachUserFromToken = async (req) => {
   const decoded = verifyToken(token);
   if (!decoded || !decoded.id) return null;
 
-  const user = await userRepo.findById(decoded.id);
+  let user = await userRepo.findById(decoded.id);
+  if (!user && decoded.email) {
+    user = await userRepo.findByEmail(decoded.email);
+  }
+
+  // If MongoDB is temporarily unavailable on a cold container but the JWT signature is valid,
+  // preserve the authenticated session instead of falsely logging the user out.
+  if (!user && !isMongoAvailable() && decoded.email) {
+    return {
+      id: String(decoded.id),
+      name: decoded.name || decoded.email.split('@')[0],
+      email: decoded.email,
+      role: decoded.role || 'user',
+      walletAddress: ''
+    };
+  }
+
   if (!user || user.isActive === false) return null;
 
   return {

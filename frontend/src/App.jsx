@@ -97,7 +97,8 @@ export default function App() {
       if (err.response?.status === 401) {
         setAuthToken(null);
         setCurrentUser(null);
-        setViewMode('auth');
+        const isAdminPath = typeof window !== 'undefined' && window.location.pathname.toLowerCase().startsWith('/admin');
+        setViewMode(isAdminPath ? 'admin-login' : 'auth');
       } else {
         console.error('Failed to load portal data:', err);
       }
