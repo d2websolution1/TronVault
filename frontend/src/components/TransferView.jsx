@@ -20,16 +20,23 @@ export default function TransferView({
   wallets,
   systemInfo,
   tronLinkState,
+  preselectedRecipient = '',
   onRefreshAll
 }) {
   const isAdmin = currentUser?.role === 'admin';
   const [transferMode, setTransferMode] = useState(isAdmin ? 'simulation' : 'tronlink'); // 'tronlink' | 'hotwallet' | 'simulation'
-  const [recipient, setRecipient] = useState('');
+  const [recipient, setRecipient] = useState(preselectedRecipient);
   const [amount, setAmount] = useState('');
   const [selectedWallet, setSelectedWallet] = useState(wallets[0]?.address || '');
   const [privateKey, setPrivateKey] = useState('');
   const [note, setNote] = useState('');
   const [registeredUsers, setRegisteredUsers] = useState([]);
+
+  useEffect(() => {
+    if (preselectedRecipient) {
+      setRecipient(preselectedRecipient);
+    }
+  }, [preselectedRecipient]);
 
   useEffect(() => {
     if (!selectedWallet && wallets.length > 0) {

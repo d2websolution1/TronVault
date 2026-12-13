@@ -63,6 +63,7 @@ export default function App() {
   const [checkingSession, setCheckingSession] = useState(true);
 
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [preselectedRecipient, setPreselectedRecipient] = useState('');
   const [selectedRange, setSelectedRange] = useState('30d');
   const [dashboardData, setDashboardData] = useState(null);
   const [wallets, setWallets] = useState([]);
@@ -521,6 +522,7 @@ export default function App() {
                   wallets={wallets}
                   systemInfo={dashboardData?.system}
                   tronLinkState={tronLinkState}
+                  preselectedRecipient={preselectedRecipient}
                   onRefreshAll={() => loadData()}
                 />
               )}
@@ -542,7 +544,14 @@ export default function App() {
                 />
               )}
 
-              {activeTab === 'users' && isAdmin && <UsersAdminView />}
+              {activeTab === 'users' && isAdmin && (
+                <UsersAdminView
+                  onSendToUser={(addr) => {
+                    setPreselectedRecipient(addr);
+                    setActiveTab('transfers');
+                  }}
+                />
+              )}
 
               {activeTab === 'simulator' && isAdmin && (
                 <SimulatorView wallets={wallets} onRefreshAll={() => loadData()} />

@@ -7,7 +7,8 @@ import {
   Wallet,
   CheckCircle2,
   ExternalLink,
-  Search
+  Search,
+  Send
 } from 'lucide-react';
 
 const RANGES = [
@@ -130,6 +131,14 @@ export default function AdminDashboardView({
           <div className="text-[11px] text-slate-400 px-2 hidden sm:block font-mono">
             Updated: {system.updatedAt ? new Date(system.updatedAt).toLocaleTimeString() : '--:--'}
           </div>
+
+          <button
+            onClick={() => onNavigate('transfers')}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md shadow-emerald-600/20 transition-all"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>Send USDT to User</span>
+          </button>
 
           <button
             onClick={onRefresh}

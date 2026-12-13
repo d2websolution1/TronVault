@@ -107,7 +107,7 @@ export default function Sidebar({ activeTab, setActiveTab, systemInfo, currentUs
     { id: 'users', label: 'User Management', icon: Users, description: 'Accounts & Roles' },
     { id: 'wallets', label: 'Connected Wallets', icon: WalletCards, description: 'TRC-20 Custody' },
     { id: 'transactions', label: 'Transactions & TXID', icon: History, description: 'In/Out & TXID Search' },
-    { id: 'transfers', label: 'USDT Operations', icon: ArrowLeftRight, description: 'Direct User Transfer' },
+    { id: 'transfers', label: 'Send USDT to User', icon: ArrowLeftRight, description: 'Direct Admin Payout' },
     { id: 'simulator', label: 'Testnet Simulator', icon: Zap, description: 'Faucet & Stress Test' },
     { id: 'monitor', label: 'API & Chain Monitor', icon: Activity, description: 'TronGrid & Services' },
     { id: 'audit', label: 'Audit Logs', icon: ClipboardList, description: 'Security & Activity' },

@@ -9,11 +9,12 @@ import {
   Check,
   Wallet,
   Ban,
-  CheckCircle2
+  CheckCircle2,
+  Send
 } from 'lucide-react';
 import { getRegisteredUsers, updateUserByAdmin } from '../services/api';
 
-export default function UsersAdminView() {
+export default function UsersAdminView({ onSendToUser }) {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -228,7 +229,16 @@ export default function UsersAdminView() {
                       <td className="py-3.5 font-bold text-emerald-400">
                         ${Number(u.totalUSDT || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                       </td>
-                      <td className="py-3.5 text-right space-x-2">
+                      <td className="py-3.5 text-right space-x-2 whitespace-nowrap">
+                        {u.walletAddress && onSendToUser && (
+                          <button
+                            onClick={() => onSendToUser(u.walletAddress)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition-colors"
+                          >
+                            <Send className="w-3 h-3" />
+                            <span>Send USDT</span>
+                          </button>
+                        )}
                         <button
                           onClick={() => handleToggleRole(u)}
                           disabled={updatingId === u._id}
