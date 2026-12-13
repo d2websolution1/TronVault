@@ -20,7 +20,9 @@ const connectDB = async () => {
   connectionPromise = (async () => {
     try {
       const conn = await mongoose.connect(uri, {
-        serverSelectionTimeoutMS: 5000,
+        serverSelectionTimeoutMS: process.env.VERCEL ? 12000 : 5000,
+        connectTimeoutMS: 12000,
+        maxPoolSize: 5,
       });
       console.log(`[MongoDB] Connected successfully to: ${conn.connection.host} (${conn.connection.name})`);
       return conn;
