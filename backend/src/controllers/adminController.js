@@ -1,4 +1,4 @@
-const { userRepo, walletRepo, transactionRepo, auditRepo, isMongoAvailable } = require('../utils/dataStore');
+const { userRepo, walletRepo, transactionRepo, auditRepo, requestRepo, isMongoAvailable } = require('../utils/dataStore');
 const { getNetworkConfig, currentNetworkKey } = require('../config/tron');
 const { getDBStatus } = require('../config/db');
 const { getChainHealthSnapshot } = require('../utils/tronWebHelper');
@@ -44,6 +44,11 @@ const getDashboardStats = async (req, res) => {
 
     const allUsers = isAdmin ? await userRepo.getAll() : [];
     const totalUsers = isAdmin ? allUsers.length : 1;
+
+    const pendingRequests = await requestRepo.getAll(
+      isAdmin ? { status: 'PENDING' } : { userId: req.user.id, status: 'PENDING' }
+    );
+    const pendingRequestsUsdt = pendingRequests.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
 
     // Aggregate balances
     const totalUsdtBalance = wallets.reduce((acc, w) => acc + (Number(w.balanceUSDT) || 0), 0);
@@ -191,7 +196,8 @@ const getDashboardStats = async (req, res) => {
           outgoingCount,
           netFlowUsdt,
           availableVolumeUsdt: parseFloat(availableUsdt.toFixed(2)),
-          pendingVolumeUsdt: parseFloat(pendingUsdt.toFixed(2)),
+          pendingVolumeUsdt: parseFloat((pendingUsdt + pendingRequestsUsdt).toFixed(2)),
+          pendingRequestsCount: pendingRequests.length,
           total24hVolumeUsdt: parseFloat(total24hVolumeUsdt.toFixed(2)),
           totalWallets: wallets.length,
           connectedWallets: wallets.length,

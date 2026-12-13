@@ -6,13 +6,13 @@ const {
   simulateFaucet,
   simulateBatchTransactions
 } = require('../controllers/simulatorController');
-const { requireAuth } = require('../middleware/authMiddleware');
+const { requireAuth, requireAdmin } = require('../middleware/authMiddleware');
 
 router.use(requireAuth);
 
-router.post('/deposit', simulateDeposit);
+router.post('/deposit', requireAdmin, simulateDeposit);
 router.post('/withdrawal', simulateWithdrawal);
-router.post('/faucet', simulateFaucet);
-router.post('/batch', simulateBatchTransactions);
+router.post('/faucet', requireAdmin, simulateFaucet);
+router.post('/batch', requireAdmin, simulateBatchTransactions);
 
 module.exports = router;

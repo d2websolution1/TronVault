@@ -48,6 +48,7 @@ export default function UserDashboardView({
   dashboardData,
   wallets,
   tronLinkState,
+  userNotice = '',
   onNavigate,
   onQuickFaucet,
   onSyncAll,
@@ -130,6 +131,18 @@ export default function UserDashboardView({
 
   return (
     <div className="space-y-6">
+      {userNotice && (
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300 font-semibold flex items-center justify-between gap-3">
+          <span>{userNotice}</span>
+          <button
+            onClick={() => onNavigate('request')}
+            className="px-3 py-1 rounded-full bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 shrink-0"
+          >
+            View Requests &rarr;
+          </button>
+        </div>
+      )}
+
       {/* Top Current Balance Header (Image 2 TRON Aesthetic) */}
       <div className="p-6 rounded-3xl bg-[#070B12] border border-gray-800/90 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-3">
@@ -208,7 +221,7 @@ export default function UserDashboardView({
             className="flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs font-semibold transition-all"
           >
             <Flame className="w-3.5 h-3.5 text-emerald-400" />
-            <span>+5k Test Faucet</span>
+            <span>Request +5k USDT</span>
           </button>
           <button
             onClick={onSyncAll}

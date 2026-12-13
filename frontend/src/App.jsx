@@ -40,7 +40,8 @@ import {
   getTransactions,
   switchNetwork,
   simulateDeposit,
-  simulateFaucet
+  simulateFaucet,
+  createFundRequest
 } from './services/api';
 import { connectTronLink, subscribeTronLinkEvents } from './services/tronlink';
 
@@ -70,6 +71,7 @@ export default function App() {
   const [transactions, setTransactions] = useState([]);
   const [isSyncing, setIsSyncing] = useState(false);
   const [loadingInitial, setLoadingInitial] = useState(false);
+  const [userNotice, setUserNotice] = useState('');
 
   // TronLink state
   const [tronLinkState, setTronLinkState] = useState({
@@ -282,15 +284,23 @@ export default function App() {
     }
   };
 
-  // Quick actions
+  // Quick actions (Users submit Fund Request for Admin approval; Admins can simulate directly)
   const handleQuickSimulateDeposit = async (targetAddr = null) => {
     const addr = targetAddr || wallets[0]?.address;
     if (!addr) return alert('No wallet available');
     try {
-      await simulateDeposit({
-        targetAddress: addr,
-        amount: 1000
-      });
+      if (currentUser?.role === 'admin') {
+        await simulateDeposit({ targetAddress: addr, amount: 1000 });
+      } else {
+        await createFundRequest({
+          requestType: 'TOPUP_REQUEST',
+          targetAddress: addr,
+          amount: 1000,
+          note: '1,000 USDT Deposit Request from Receive Page'
+        });
+        setUserNotice('1,000 USDT request sent to Admin! Balance will update after Admin approval.');
+        setTimeout(() => setUserNotice(''), 6000);
+      }
       await loadData();
     } catch (err) {
       alert(err.response?.data?.message || err.message);
@@ -300,11 +310,22 @@ export default function App() {
   const handleQuickFaucet = async () => {
     if (wallets.length === 0) return alert('No wallet available');
     try {
-      await simulateFaucet({
-        targetAddress: wallets[0].address,
-        amountUSDT: 5000,
-        amountTRX: 200
-      });
+      if (currentUser?.role === 'admin') {
+        await simulateFaucet({
+          targetAddress: wallets[0].address,
+          amountUSDT: 5000,
+          amountTRX: 200
+        });
+      } else {
+        await createFundRequest({
+          requestType: 'TOPUP_REQUEST',
+          targetAddress: wallets[0].address,
+          amount: 5000,
+          note: 'Quick 5,000 USDT Request from User Dashboard'
+        });
+        setUserNotice('5,000 USDT request sent to Admin! Balance will be added once Admin approves.');
+        setTimeout(() => setUserNotice(''), 6000);
+      }
       await loadData();
     } catch (err) {
       alert(err.response?.data?.message || err.message);
@@ -457,6 +478,7 @@ export default function App() {
                     dashboardData={dashboardData}
                     wallets={wallets}
                     tronLinkState={tronLinkState}
+                    userNotice={userNotice}
                     onNavigate={setActiveTab}
                     onQuickFaucet={handleQuickFaucet}
                     onSyncAll={handleSyncAll}

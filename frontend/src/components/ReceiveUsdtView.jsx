@@ -60,7 +60,7 @@ export default function ReceiveUsdtView({
     setStatusMsg('');
     try {
       await onSimulateDeposit(activeWallet.address);
-      setStatusMsg('Simulated +1,000 USDT deposit credited to this wallet!');
+      setStatusMsg('1,000 USDT deposit request sent to Admin for approval!');
     } finally {
       setSimLoading(false);
     }
@@ -141,7 +141,7 @@ export default function ReceiveUsdtView({
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs font-semibold transition-all disabled:opacity-50"
                 >
                   <Zap className="w-3.5 h-3.5" />
-                  <span>{simLoading ? 'Simulating...' : 'Test +1,000 USDT'}</span>
+                  <span>{simLoading ? 'Sending Request...' : 'Request +1,000 USDT'}</span>
                 </button>
               </div>
             </div>
