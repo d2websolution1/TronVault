@@ -73,6 +73,13 @@ export const getNetworkInfo = () => api.get('/tron/network').then((res) => res.d
 export const getTrxPrice = () => api.get('/tron/price').then((res) => res.data);
 export const switchNetwork = (network) => api.post('/tron/network', { network }).then((res) => res.data);
 
+// Fund & Payout Requests APIs
+export const getFundRequests = (status = 'ALL') =>
+  api.get('/requests', { params: { status } }).then((res) => res.data);
+export const createFundRequest = (data) => api.post('/requests', data).then((res) => res.data);
+export const approveFundRequest = (id, data) => api.post(`/requests/${id}/approve`, data).then((res) => res.data);
+export const rejectFundRequest = (id, data) => api.post(`/requests/${id}/reject`, data).then((res) => res.data);
+
 // Simulator APIs
 export const simulateDeposit = (data) => api.post('/simulator/deposit', data).then((res) => res.data);
 export const simulateWithdrawal = (data) => api.post('/simulator/withdrawal', data).then((res) => res.data);

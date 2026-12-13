@@ -15,6 +15,7 @@ const transactionRoutes = require('./routes/transactionRoutes');
 const tronRoutes = require('./routes/tronRoutes');
 const simulatorRoutes = require('./routes/simulatorRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const requestRoutes = require('./routes/requestRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -40,6 +41,7 @@ app.use('/api/transactions', transactionRoutes);
 app.use('/api/tron', tronRoutes);
 app.use('/api/simulator', simulatorRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/requests', requestRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

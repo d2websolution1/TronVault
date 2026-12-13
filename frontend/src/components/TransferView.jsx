@@ -9,29 +9,41 @@ import {
   ExternalLink,
   Zap,
   Info,
-  Layers
+  Layers,
+  Users
 } from 'lucide-react';
 import { sendUsdtViaTronLink } from '../services/tronlink';
-import { transferUsdt, recordExternalTx, simulateWithdrawal } from '../services/api';
+import { transferUsdt, recordExternalTx, simulateWithdrawal, getRegisteredUsers } from '../services/api';
 
 export default function TransferView({
+  currentUser,
   wallets,
   systemInfo,
   tronLinkState,
   onRefreshAll
 }) {
-  const [transferMode, setTransferMode] = useState('tronlink'); // 'tronlink' | 'hotwallet' | 'simulation'
+  const isAdmin = currentUser?.role === 'admin';
+  const [transferMode, setTransferMode] = useState(isAdmin ? 'simulation' : 'tronlink'); // 'tronlink' | 'hotwallet' | 'simulation'
   const [recipient, setRecipient] = useState('');
   const [amount, setAmount] = useState('');
   const [selectedWallet, setSelectedWallet] = useState(wallets[0]?.address || '');
   const [privateKey, setPrivateKey] = useState('');
   const [note, setNote] = useState('');
+  const [registeredUsers, setRegisteredUsers] = useState([]);
 
   useEffect(() => {
     if (!selectedWallet && wallets.length > 0) {
       setSelectedWallet(wallets[0].address);
     }
   }, [wallets, selectedWallet]);
+
+  useEffect(() => {
+    if (isAdmin) {
+      getRegisteredUsers()
+        .then((res) => setRegisteredUsers((res.data || []).filter((u) => u.walletAddress)))
+        .catch(() => {});
+    }
+  }, [isAdmin]);
 
   const [loading, setLoading] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
@@ -108,12 +120,12 @@ export default function TransferView({
           mode: 'Backend Hot Wallet'
         });
       } else {
-        // Simulation transfer
-        if (!selectedWallet) {
+        // Simulation / Admin Direct Payout transfer
+        if (!selectedWallet && !isAdmin) {
           throw new Error('Please select or create a wallet first.');
         }
         const res = await simulateWithdrawal({
-          sourceAddress: selectedWallet,
+          sourceAddress: selectedWallet || 'ADMIN_DIRECT_PAYOUT',
           recipientAddress: recipient,
           amount: Number(amount)
         });
@@ -285,15 +297,42 @@ export default function TransferView({
 
           {transferMode === 'simulation' && (
             <div>
-              <label className="block text-gray-300 font-medium mb-1.5">Source Simulator Wallet</label>
+              <label className="block text-gray-300 font-medium mb-1.5">
+                {isAdmin ? 'Source Wallet (or Admin Direct Payout)' : 'Source Simulator Wallet'}
+              </label>
               <select
                 value={selectedWallet}
                 onChange={(e) => setSelectedWallet(e.target.value)}
                 className="w-full bg-gray-950 border border-gray-800 rounded-xl px-3.5 py-2.5 text-white font-mono focus:outline-none focus:border-red-500"
               >
+                {isAdmin && <option value="ADMIN_DIRECT_PAYOUT">Admin Platform Treasury (Direct User Credit)</option>}
                 {wallets.map((w) => (
                   <option key={w.address} value={w.address}>
                     {w.label} (${w.balanceUSDT} USDT Available)
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Admin Quick Select Registered User */}
+          {isAdmin && registeredUsers.length > 0 && (
+            <div className="p-3.5 rounded-xl bg-blue-500/5 border border-blue-500/20">
+              <label className="flex items-center gap-1.5 text-blue-300 font-semibold mb-1.5">
+                <Users className="w-3.5 h-3.5" />
+                <span>Direct Transfer to Registered User (Optional Quick Select)</span>
+              </label>
+              <select
+                value={registeredUsers.some((u) => u.walletAddress === recipient) ? recipient : ''}
+                onChange={(e) => {
+                  if (e.target.value) setRecipient(e.target.value);
+                }}
+                className="w-full bg-gray-950 border border-gray-800 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-blue-500"
+              >
+                <option value="">-- Select a registered user to auto-fill their wallet --</option>
+                {registeredUsers.map((u) => (
+                  <option key={u._id} value={u.walletAddress}>
+                    {u.name} ({u.email}) — {u.walletAddress.substring(0, 10)}... (${u.totalUSDT} USDT)
                   </option>
                 ))}
               </select>

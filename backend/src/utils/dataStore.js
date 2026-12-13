@@ -3,6 +3,7 @@ const User = require('../models/User');
 const Wallet = require('../models/Wallet');
 const Transaction = require('../models/Transaction');
 const AuditLog = require('../models/AuditLog');
+const FundRequest = require('../models/FundRequest');
 const { hashPassword } = require('./auth');
 
 // In-memory store fallback (used when MongoDB is offline / not configured)
@@ -10,6 +11,7 @@ const memoryUsers = new Map(); // keyed by lowercase email
 const memoryWallets = new Map(); // keyed by address
 const memoryTransactions = new Map(); // keyed by txHash
 const memoryAuditLogs = []; // newest first
+const memoryRequests = new Map(); // keyed by _id
 
 let mongoSeeded = false;
 
@@ -577,11 +579,91 @@ const auditRepo = {
   }
 };
 
+// Fund Request Repository
+const requestRepo = {
+  async create(reqData) {
+    if (isMongoAvailable()) {
+      await ensureMongoSeeded();
+      return await FundRequest.create(reqData);
+    }
+
+    const memReq = {
+      _id: `req_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      status: 'PENDING',
+      txHash: '',
+      explorerUrl: '',
+      transferMode: '',
+      reviewedBy: '',
+      reviewedAt: null,
+      rejectionReason: '',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...reqData
+    };
+    memoryRequests.set(memReq._id, memReq);
+    return memReq;
+  },
+
+  async getAll({ userId, status } = {}) {
+    if (isMongoAvailable()) {
+      await ensureMongoSeeded();
+      try {
+        const query = {};
+        if (userId) query.userId = String(userId);
+        if (status && status !== 'ALL') query.status = status;
+        return await FundRequest.find(query).sort({ createdAt: -1 });
+      } catch (err) {
+        console.warn('MongoDB requestRepo.getAll failed:', err.message);
+      }
+    }
+
+    let items = Array.from(memoryRequests.values());
+    if (userId) items = items.filter((r) => String(r.userId) === String(userId));
+    if (status && status !== 'ALL') items = items.filter((r) => r.status === status);
+    return items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  },
+
+  async findById(id) {
+    if (!id) return null;
+    if (isMongoAvailable()) {
+      try {
+        if (mongoose.Types.ObjectId.isValid(id)) {
+          return await FundRequest.findById(id);
+        }
+      } catch (err) {}
+    }
+    return memoryRequests.get(String(id)) || null;
+  },
+
+  async updateStatus(id, updates) {
+    const payload = {
+      ...updates,
+      reviewedAt: new Date()
+    };
+    if (isMongoAvailable()) {
+      try {
+        if (mongoose.Types.ObjectId.isValid(id)) {
+          return await FundRequest.findByIdAndUpdate(id, { $set: payload }, { new: true });
+        }
+      } catch (err) {
+        console.warn('MongoDB requestRepo.updateStatus failed:', err.message);
+      }
+    }
+
+    const mem = memoryRequests.get(String(id));
+    if (mem) {
+      Object.assign(mem, payload, { updatedAt: new Date() });
+    }
+    return mem || null;
+  }
+};
+
 module.exports = {
   userRepo,
   walletRepo,
   transactionRepo,
   auditRepo,
+  requestRepo,
   isMongoAvailable,
   ensureMongoSeeded
 };

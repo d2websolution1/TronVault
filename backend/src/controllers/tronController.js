@@ -67,6 +67,14 @@ const transferUsdt = async (req, res) => {
       await walletRepo.updateBalance(result.fromAddress, { balanceUSDT: newBal });
     }
 
+    // Credit recipient wallet balance if tracked in DB (e.g. Admin -> User transfer)
+    const recipientWallet = await walletRepo.findByAddress(result.toAddress);
+    if (recipientWallet) {
+      await walletRepo.updateBalance(result.toAddress, {
+        balanceUSDT: (recipientWallet.balanceUSDT || 0) + Number(amount)
+      });
+    }
+
     await auditRepo.create({
       action: 'USDT_TRANSFER',
       category: 'TRANSFER',

@@ -98,6 +98,14 @@ const simulateWithdrawal = async (req, res) => {
       await walletRepo.updateBalance(sourceAddress, { balanceUSDT: newBal });
     }
 
+    // Credit recipient wallet if tracked in DB (e.g. Admin -> User or User -> User internal transfer)
+    const recipientWallet = await walletRepo.findByAddress(recipientAddress);
+    if (recipientWallet && recipientAddress !== sourceAddress) {
+      await walletRepo.updateBalance(recipientAddress, {
+        balanceUSDT: (recipientWallet.balanceUSDT || 0) + withdrawalAmount
+      });
+    }
+
     const tx = await transactionRepo.create({
       txHash,
       fromAddress: sourceAddress,

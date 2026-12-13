@@ -7,6 +7,7 @@ import Sidebar from './components/Sidebar';
 
 // Admin Views
 import AdminDashboardView from './components/AdminDashboardView';
+import AdminRequestsView from './components/AdminRequestsView';
 import UsersAdminView from './components/UsersAdminView';
 import ApiMonitorView from './components/ApiMonitorView';
 import AuditLogsView from './components/AuditLogsView';
@@ -17,6 +18,7 @@ import SettingsView from './components/SettingsView';
 import UserDashboardView from './components/UserDashboardView';
 import ConnectWalletView from './components/ConnectWalletView';
 import ReceiveUsdtView from './components/ReceiveUsdtView';
+import RequestUsdtView from './components/RequestUsdtView';
 import UserProfileView from './components/UserProfileView';
 
 // Shared Views
@@ -361,6 +363,7 @@ export default function App() {
   const mobileTabs = isAdmin
     ? [
         { id: 'dashboard', label: 'Dashboard' },
+        { id: 'requests', label: 'Requests' },
         { id: 'users', label: 'Users' },
         { id: 'wallets', label: 'Wallets' },
         { id: 'transactions', label: 'TXIDs' },
@@ -374,6 +377,7 @@ export default function App() {
         { id: 'dashboard', label: 'Overview' },
         { id: 'connect', label: 'Connect' },
         { id: 'receive', label: 'Receive' },
+        { id: 'request', label: 'Request' },
         { id: 'transfers', label: 'Send' },
         { id: 'transactions', label: 'History' },
         { id: 'wallets', label: 'Wallets' },
@@ -480,6 +484,14 @@ export default function App() {
                 />
               )}
 
+              {activeTab === 'request' && !isAdmin && (
+                <RequestUsdtView
+                  wallets={wallets}
+                  systemInfo={dashboardData?.system}
+                  onRefreshAll={() => loadData()}
+                />
+              )}
+
               {activeTab === 'profile' && !isAdmin && (
                 <UserProfileView
                   currentUser={currentUser}
@@ -505,6 +517,7 @@ export default function App() {
 
               {activeTab === 'transfers' && (
                 <TransferView
+                  currentUser={currentUser}
                   wallets={wallets}
                   systemInfo={dashboardData?.system}
                   tronLinkState={tronLinkState}
@@ -521,6 +534,14 @@ export default function App() {
               )}
 
               {/* Admin-only pages */}
+              {activeTab === 'requests' && isAdmin && (
+                <AdminRequestsView
+                  systemInfo={dashboardData?.system}
+                  tronLinkState={tronLinkState}
+                  onRefreshAll={() => loadData()}
+                />
+              )}
+
               {activeTab === 'users' && isAdmin && <UsersAdminView />}
 
               {activeTab === 'simulator' && isAdmin && (

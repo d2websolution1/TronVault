@@ -14,7 +14,8 @@ import {
   LogOut,
   ArrowDownLeft,
   PlugZap,
-  UserCog
+  UserCog,
+  HandCoins
 } from 'lucide-react';
 
 export default function Sidebar({ activeTab, setActiveTab, systemInfo, currentUser, onLogout }) {
@@ -26,6 +27,7 @@ export default function Sidebar({ activeTab, setActiveTab, systemInfo, currentUs
       { id: 'dashboard', label: 'overview', icon: LayoutDashboard },
       { id: 'connect', label: 'connect wallet', icon: PlugZap },
       { id: 'receive', label: 'receive usdt', icon: ArrowDownLeft },
+      { id: 'request', label: 'request usdt', icon: HandCoins },
       { id: 'transfers', label: 'send usdt', icon: ArrowLeftRight },
       { id: 'transactions', label: 'history', icon: History },
       { id: 'wallets', label: 'multi-wallet', icon: WalletCards },
@@ -101,10 +103,11 @@ export default function Sidebar({ activeTab, setActiveTab, systemInfo, currentUs
   // Admin Suite Sidebar — BackOffice360 Style (Image 1 Reference)
   const adminItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, description: 'Analytics & KPIs' },
+    { id: 'requests', label: 'Fund Requests', icon: HandCoins, description: 'Approve & Payout' },
     { id: 'users', label: 'User Management', icon: Users, description: 'Accounts & Roles' },
     { id: 'wallets', label: 'Connected Wallets', icon: WalletCards, description: 'TRC-20 Custody' },
     { id: 'transactions', label: 'Transactions & TXID', icon: History, description: 'In/Out & TXID Search' },
-    { id: 'transfers', label: 'USDT Operations', icon: ArrowLeftRight, description: 'Send & Payouts' },
+    { id: 'transfers', label: 'USDT Operations', icon: ArrowLeftRight, description: 'Direct User Transfer' },
     { id: 'simulator', label: 'Testnet Simulator', icon: Zap, description: 'Faucet & Stress Test' },
     { id: 'monitor', label: 'API & Chain Monitor', icon: Activity, description: 'TronGrid & Services' },
     { id: 'audit', label: 'Audit Logs', icon: ClipboardList, description: 'Security & Activity' },
