@@ -53,6 +53,7 @@ export const getDashboardStats = (range = '30d') =>
   api.get('/admin/dashboard', { params: { range } }).then((res) => res.data);
 export const getAuditLogs = (params) => api.get('/admin/audit-logs', { params }).then((res) => res.data);
 export const getSystemMonitor = () => api.get('/admin/monitor').then((res) => res.data);
+export const addAdminFunds = (data) => api.post('/admin/add-funds', data).then((res) => res.data);
 
 export const getWallets = () => api.get('/wallets').then((res) => res.data);
 export const generateWallet = (data) => api.post('/wallets/generate', data).then((res) => res.data);

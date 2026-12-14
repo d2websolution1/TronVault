@@ -14,7 +14,8 @@ import {
   Coins,
   Flame,
   Search,
-  X
+  X,
+  PlusCircle
 } from 'lucide-react';
 
 export default function WalletManagerView({
@@ -25,6 +26,7 @@ export default function WalletManagerView({
   onSyncWallet,
   onSyncAll,
   onDeleteWallet,
+  onOpenAddFunds,
   isSyncing,
   systemInfo
 }) {
@@ -100,6 +102,15 @@ export default function WalletManagerView({
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          {isAdmin && onOpenAddFunds && (
+            <button
+              onClick={onOpenAddFunds}
+              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md shadow-emerald-600/20 transition-all"
+            >
+              <PlusCircle className="w-3.5 h-3.5" />
+              <span>Add Funds</span>
+            </button>
+          )}
           <button
             onClick={onSyncAll}
             disabled={isSyncing}

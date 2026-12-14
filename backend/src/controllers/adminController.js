@@ -1,7 +1,7 @@
 const { userRepo, walletRepo, transactionRepo, auditRepo, requestRepo, isMongoAvailable } = require('../utils/dataStore');
 const { getNetworkConfig, currentNetworkKey } = require('../config/tron');
 const { getDBStatus } = require('../config/db');
-const { getChainHealthSnapshot } = require('../utils/tronWebHelper');
+const { getChainHealthSnapshot, generateTronWallet } = require('../utils/tronWebHelper');
 
 const getRangeBounds = (rangeKey = '30d') => {
   const now = new Date();
@@ -358,8 +358,106 @@ const getSystemMonitor = async (req, res) => {
   }
 };
 
+// POST /api/admin/add-funds - Admin adds any custom amount of USDT/TRX to Admin Treasury or selected wallet
+const addAdminFunds = async (req, res) => {
+  try {
+    const { walletAddress, amountUSDT, amountTRX = 0, note = '' } = req.body;
+    const usdtToAdd = Number(amountUSDT);
+    const trxToAdd = Number(amountTRX) || 0;
+
+    if (!usdtToAdd || usdtToAdd <= 0) {
+      return res.status(400).json({ success: false, message: 'Amount USDT must be greater than 0.' });
+    }
+
+    const net = getNetworkConfig();
+    let targetWallet = null;
+
+    if (walletAddress) {
+      targetWallet = await walletRepo.findByAddress(walletAddress);
+      if (!targetWallet) {
+        return res.status(404).json({ success: false, message: 'Selected wallet not found.' });
+      }
+    } else {
+      // Find existing Admin Treasury / Hot Wallet or auto-create one
+      const allWallets = await walletRepo.getAll();
+      targetWallet =
+        allWallets.find((w) => w.type === 'TREASURY' || w.type === 'HOT_WALLET') ||
+        allWallets.find((w) => String(w.ownerId) === String(req.user.id));
+
+      if (!targetWallet) {
+        const generated = await generateTronWallet();
+        targetWallet = await walletRepo.create({
+          address: generated.address,
+          hexAddress: generated.hexAddress,
+          privateKey: generated.privateKey,
+          label: 'Admin Treasury Wallet',
+          type: 'TREASURY',
+          balanceUSDT: 0,
+          balanceTRX: 0,
+          network: net.name,
+          notes: 'Auto-created Admin Treasury for user payouts',
+          ownerId: req.user.id,
+          ownerEmail: req.user.email
+        });
+      }
+    }
+
+    const newUsdt = parseFloat(((Number(targetWallet.balanceUSDT) || 0) + usdtToAdd).toFixed(6));
+    const newTrx = parseFloat(((Number(targetWallet.balanceTRX) || 0) + trxToAdd).toFixed(6));
+
+    const updatedWallet = await walletRepo.updateBalance(targetWallet.address, {
+      balanceUSDT: newUsdt,
+      balanceTRX: newTrx
+    });
+
+    const chars = '0123456789abcdef';
+    let txHash = '';
+    for (let i = 0; i < 64; i++) txHash += chars.charAt(Math.floor(Math.random() * chars.length));
+
+    await transactionRepo.create({
+      txHash,
+      fromAddress: 'ADMIN_TREASURY_TOPUP',
+      toAddress: targetWallet.address,
+      amount: usdtToAdd,
+      token: 'USDT-TRC20',
+      type: 'DEPOSIT',
+      status: 'CONFIRMED',
+      feeTRX: 0,
+      network: `${net.name} (Admin Top-Up)`,
+      isSimulated: true,
+      explorerUrl: `${net.explorer}/#/transaction/${txHash}`,
+      ownerId: req.user.id,
+      ownerEmail: req.user.email,
+      meta: { note: note || `Admin added +${usdtToAdd} USDT to ${targetWallet.label}` }
+    });
+
+    await auditRepo.create({
+      action: 'ADMIN_FUNDS_ADDED',
+      category: 'ADMIN',
+      actorId: req.user.id,
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      target: targetWallet.address,
+      status: 'SUCCESS',
+      details: `Added +${usdtToAdd} USDT${trxToAdd > 0 ? ` and +${trxToAdd} TRX` : ''} to ${targetWallet.label}`
+    });
+
+    res.status(201).json({
+      success: true,
+      message: `Added ${usdtToAdd} USDT to ${targetWallet.label}! New balance: $${newUsdt} USDT.`,
+      data: {
+        wallet: updatedWallet || { ...targetWallet, balanceUSDT: newUsdt, balanceTRX: newTrx },
+        txHash
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 module.exports = {
   getDashboardStats,
   getAuditLogs,
-  getSystemMonitor
+  getSystemMonitor,
+  addAdminFunds
 };

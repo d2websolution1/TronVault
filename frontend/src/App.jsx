@@ -13,6 +13,7 @@ import ApiMonitorView from './components/ApiMonitorView';
 import AuditLogsView from './components/AuditLogsView';
 import SimulatorView from './components/SimulatorView';
 import SettingsView from './components/SettingsView';
+import AddFundsModal from './components/AddFundsModal';
 
 // User Views
 import UserDashboardView from './components/UserDashboardView';
@@ -72,6 +73,7 @@ export default function App() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [loadingInitial, setLoadingInitial] = useState(false);
   const [userNotice, setUserNotice] = useState('');
+  const [showAddFundsModal, setShowAddFundsModal] = useState(false);
 
   // TronLink state
   const [tronLinkState, setTronLinkState] = useState({
@@ -471,6 +473,7 @@ export default function App() {
                     onRefresh={() => loadData()}
                     isRefreshing={isSyncing}
                     onNavigate={setActiveTab}
+                    onOpenAddFunds={() => setShowAddFundsModal(true)}
                   />
                 ) : (
                   <UserDashboardView
@@ -533,6 +536,7 @@ export default function App() {
                   onSyncWallet={handleSyncWallet}
                   onSyncAll={handleSyncAll}
                   onDeleteWallet={handleDeleteWallet}
+                  onOpenAddFunds={isAdmin ? () => setShowAddFundsModal(true) : null}
                   isSyncing={isSyncing}
                   systemInfo={dashboardData?.system}
                 />
@@ -545,6 +549,7 @@ export default function App() {
                   systemInfo={dashboardData?.system}
                   tronLinkState={tronLinkState}
                   preselectedRecipient={preselectedRecipient}
+                  onOpenAddFunds={isAdmin ? () => setShowAddFundsModal(true) : null}
                   onRefreshAll={() => loadData()}
                 />
               )}
@@ -593,6 +598,16 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {showAddFundsModal && isAdmin && (
+        <AddFundsModal
+          wallets={wallets}
+          onClose={() => setShowAddFundsModal(false)}
+          onSuccess={async () => {
+            await loadData();
+          }}
+        />
+      )}
     </div>
   );
 }

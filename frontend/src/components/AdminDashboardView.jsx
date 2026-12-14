@@ -8,7 +8,8 @@ import {
   CheckCircle2,
   ExternalLink,
   Search,
-  Send
+  Send,
+  PlusCircle
 } from 'lucide-react';
 
 const RANGES = [
@@ -42,7 +43,8 @@ export default function AdminDashboardView({
   onChangeRange,
   onRefresh,
   isRefreshing,
-  onNavigate
+  onNavigate,
+  onOpenAddFunds
 }) {
   const metrics = dashboardData?.metrics || {
     totalIncomingUsdt: 0,
@@ -131,6 +133,16 @@ export default function AdminDashboardView({
           <div className="text-[11px] text-slate-400 px-2 hidden sm:block font-mono">
             Updated: {system.updatedAt ? new Date(system.updatedAt).toLocaleTimeString() : '--:--'}
           </div>
+
+          {onOpenAddFunds && (
+            <button
+              onClick={onOpenAddFunds}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-md shadow-blue-600/20 transition-all"
+            >
+              <PlusCircle className="w-3.5 h-3.5" />
+              <span>Add Admin Funds</span>
+            </button>
+          )}
 
           <button
             onClick={() => onNavigate('transfers')}

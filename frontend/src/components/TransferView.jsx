@@ -10,7 +10,8 @@ import {
   Zap,
   Info,
   Layers,
-  Users
+  Users,
+  PlusCircle
 } from 'lucide-react';
 import { sendUsdtViaTronLink } from '../services/tronlink';
 import { transferUsdt, recordExternalTx, simulateWithdrawal, getRegisteredUsers } from '../services/api';
@@ -21,13 +22,18 @@ export default function TransferView({
   systemInfo,
   tronLinkState,
   preselectedRecipient = '',
+  onOpenAddFunds,
   onRefreshAll
 }) {
   const isAdmin = currentUser?.role === 'admin';
+  const adminPreferredWallet =
+    wallets.find((w) => w.type === 'TREASURY' || w.type === 'HOT_WALLET')?.address ||
+    (isAdmin ? 'ADMIN_DIRECT_PAYOUT' : wallets[0]?.address || '');
+
   const [transferMode, setTransferMode] = useState(isAdmin ? 'simulation' : 'tronlink'); // 'tronlink' | 'hotwallet' | 'simulation'
   const [recipient, setRecipient] = useState(preselectedRecipient);
   const [amount, setAmount] = useState('');
-  const [selectedWallet, setSelectedWallet] = useState(wallets[0]?.address || '');
+  const [selectedWallet, setSelectedWallet] = useState(adminPreferredWallet);
   const [privateKey, setPrivateKey] = useState('');
   const [note, setNote] = useState('');
   const [registeredUsers, setRegisteredUsers] = useState([]);
@@ -304,9 +310,21 @@ export default function TransferView({
 
           {transferMode === 'simulation' && (
             <div>
-              <label className="block text-gray-300 font-medium mb-1.5">
-                {isAdmin ? 'Source Wallet (or Admin Direct Payout)' : 'Source Simulator Wallet'}
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-gray-300 font-medium">
+                  {isAdmin ? 'Source Wallet (or Admin Direct Payout)' : 'Source Simulator Wallet'}
+                </label>
+                {isAdmin && onOpenAddFunds && (
+                  <button
+                    type="button"
+                    onClick={onOpenAddFunds}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400 hover:text-emerald-300"
+                  >
+                    <PlusCircle className="w-3.5 h-3.5" />
+                    <span>+ Add Funds to Admin Wallet</span>
+                  </button>
+                )}
+              </div>
               <select
                 value={selectedWallet}
                 onChange={(e) => setSelectedWallet(e.target.value)}
